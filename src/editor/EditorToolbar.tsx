@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import {
   Bold,
+  Calculator,
   CheckSquare,
   ChevronDown,
   Code,
@@ -22,13 +23,13 @@ import {
   Quote,
   Redo,
   Rows,
-  Sigma,
   Strikethrough,
   Table as TableIcon,
   Trash2,
   Underline as UnderlineIcon,
   Undo,
 } from 'lucide-react';
+import { requestAutoOpenFormula } from './FormulaCalculatorKeypad';
 
 interface EditorToolbarProps {
   editor: Editor;
@@ -200,19 +201,21 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         <Code2 className="h-4 w-4" />
       </ToolbarBtn>
       <ToolbarBtn
-        onClick={() =>
+        onClick={() => {
+          requestAutoOpenFormula();
           editor
             .chain()
             .focus()
             .insertContent({ type: 'mathInline', attrs: { latex: 'x^2' } })
-            .run()
-        }
-        title="Inline Math (or type $latex$)"
+            .run();
+        }}
+        title="Inline Math Calculator (or type $latex$)"
       >
         <span className="font-serif text-xs font-semibold">$x$</span>
       </ToolbarBtn>
       <ToolbarBtn
-        onClick={() =>
+        onClick={() => {
+          requestAutoOpenFormula();
           editor
             .chain()
             .focus()
@@ -220,11 +223,11 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
               type: 'mathBlock',
               attrs: { latex: '\\sum_{i=1}^{n} x_i' },
             })
-            .run()
-        }
-        title="Block Equation (or type $$)"
+            .run();
+        }}
+        title="Block Formula Calculator (or type $$)"
       >
-        <Sigma className="h-4 w-4" />
+        <Calculator className="h-4 w-4" />
       </ToolbarBtn>
       <Divider />
       <ToolbarBtn

@@ -1,7 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import katex from 'katex';
-import { FormulaEditorPanel, MATH_SYMBOLS } from './FormulaEditorPanel';
+import {
+  consumeAutoOpenFormula,
+  FormulaCalculatorKeypad,
+  useFormulaInputHelpers,
+} from './FormulaCalculatorKeypad';
+import { FormulaEditorPanel } from './FormulaEditorPanel';
 
 export const MathInlineView: React.FC<NodeViewProps> = ({
   node,
@@ -11,26 +16,48 @@ export const MathInlineView: React.FC<NodeViewProps> = ({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(node.attrs.latex || ''));
   const [mode, setMode] = useState<'simple' | 'code'>('simple');
-  const [fracNum, setFracNum] = useState('a');
-  const [fracDen, setFracDen] = useState('b');
-  const [showFracHelper, setShowFracHelper] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const popoverRef = useRef<HTMLSpanElement>(null);
+
+  const {
+    inputRef,
+    insertAtCursor,
+    backspaceAtCursor,
+    moveCursor,
+    clearDraft,
+  } = useFormulaInputHelpers(draft, setDraft);
+
+  useEffect(() => {
+    if (consumeAutoOpenFormula()) {
+      setEditing(true);
+    }
+  }, []);
 
   useEffect(() => {
     setDraft(String(node.attrs.latex || ''));
   }, [node.attrs.latex]);
 
   useEffect(() => {
-    if (editing) inputRef.current?.focus();
-  }, [editing]);
+    if (editing) {
+      inputRef.current?.focus();
+      requestAnimationFrame(() => {
+        popoverRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      });
+    }
+  }, [editing, mode, inputRef]);
 
-  const html = katex.renderToString(
-    editing ? draft : String(node.attrs.latex || ''),
-    { throwOnError: false, displayMode: false },
-  );
+  const previewSource = editing ? draft : String(node.attrs.latex || '');
+  const html = katex.renderToString(previewSource || '\\square', {
+    throwOnError: false,
+    displayMode: false,
+  });
 
   const commit = () => {
     updateAttributes({ latex: draft.trim() || 'x' });
+    setEditing(false);
+  };
+
+  const cancel = () => {
+    setDraft(String(node.attrs.latex || ''));
     setEditing(false);
   };
 
@@ -45,11 +72,15 @@ export const MathInlineView: React.FC<NodeViewProps> = ({
       />
       {editing && (
         <span
+          ref={popoverRef}
           contentEditable={false}
-          className="absolute left-0 top-full z-30 mt-1 flex w-80 flex-col gap-2 rounded-md border bg-popover p-2.5 text-popover-foreground shadow-lg no-print"
+          data-formula-editor="true"
+          onKeyDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          className="absolute left-0 top-full z-30 mt-1 flex w-[22rem] max-w-[90vw] max-h-[70vh] overflow-y-auto flex-col gap-2 rounded-md border bg-popover p-2.5 text-popover-foreground shadow-lg no-print"
         >
           <span className="flex items-center justify-between text-[11px]">
-            <span className="font-medium text-foreground">Edit Inline Formula</span>
+            <span className="font-semibold text-foreground">Inline Formula Calculator</span>
             <span className="flex rounded bg-muted p-0.5">
               <button
                 type="button"
@@ -60,7 +91,7 @@ export const MathInlineView: React.FC<NodeViewProps> = ({
                     : 'text-muted-foreground'
                 }`}
               >
-                Simple
+                Calculator
               </button>
               <button
                 type="button"
@@ -76,21 +107,28 @@ export const MathInlineView: React.FC<NodeViewProps> = ({
             </span>
           </span>
 
+          <span
+            className="rounded border bg-muted/30 px-2 py-1.5 text-center text-sm"
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
+
           <input
             ref={inputRef}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
+              e.stopPropagation();
               if (e.key === 'Enter') {
                 e.preventDefault();
                 commit();
               } else if (e.key === 'Escape') {
-                setEditing(false);
+                e.preventDefault();
+                cancel();
               }
             }}
             placeholder={
               mode === 'simple'
-                ? 'Type formula (e.g. x^2 + y^2 = r^2)'
+                ? 'Tap calculator keys or type (e.g. x^2 + y^2 = r^2)'
                 : 'LaTeX expression...'
             }
             className={`w-full rounded border bg-background px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-ring ${
@@ -99,64 +137,19 @@ export const MathInlineView: React.FC<NodeViewProps> = ({
           />
 
           {mode === 'simple' && (
-            <span className="space-y-1.5">
-              <span className="flex flex-wrap gap-1">
-                {MATH_SYMBOLS.slice(0, 10).map((sym) => (
-                  <button
-                    key={sym.display}
-                    type="button"
-                    onClick={() => setDraft((prev) => prev + sym.tex)}
-                    className="rounded border px-1.5 py-0.5 text-xs hover:bg-accent"
-                  >
-                    {sym.display}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setShowFracHelper((v) => !v)}
-                  className="rounded border px-1.5 py-0.5 text-[11px] hover:bg-accent"
-                >
-                  a/b Fraction
-                </button>
-              </span>
-
-              {showFracHelper && (
-                <span className="flex items-center gap-1 rounded border bg-muted/40 p-1.5 text-xs">
-                  <input
-                    value={fracNum}
-                    onChange={(e) => setFracNum(e.target.value)}
-                    placeholder="top"
-                    className="w-16 rounded border bg-background px-1.5 py-0.5 text-xs"
-                  />
-                  <span>/</span>
-                  <input
-                    value={fracDen}
-                    onChange={(e) => setFracDen(e.target.value)}
-                    placeholder="bottom"
-                    className="w-16 rounded border bg-background px-1.5 py-0.5 text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDraft(
-                        (prev) =>
-                          `${prev ? prev + ' ' : ''}\\frac{${fracNum || 'a'}}{${fracDen || 'b'}}`,
-                      );
-                      setShowFracHelper(false);
-                    }}
-                    className="ml-auto rounded bg-secondary px-2 py-0.5 text-[11px] font-medium hover:bg-secondary/80"
-                  >
-                    Insert
-                  </button>
-                </span>
-              )}
-            </span>
+            <FormulaCalculatorKeypad
+              compact
+              onInsert={insertAtCursor}
+              onBackspace={backspaceAtCursor}
+              onClear={clearDraft}
+              onMoveCursor={moveCursor}
+            />
           )}
 
           <span className="flex items-center justify-end gap-1.5">
             <button
               type="button"
-              onClick={() => setEditing(false)}
+              onClick={cancel}
               className="rounded border px-2 py-0.5 text-[11px] hover:bg-accent"
             >
               Cancel
@@ -184,16 +177,28 @@ export const MathBlockView: React.FC<NodeViewProps> = ({
   const [draft, setDraft] = useState(String(node.attrs.latex || ''));
 
   useEffect(() => {
+    if (consumeAutoOpenFormula()) {
+      setEditing(true);
+    }
+  }, []);
+
+  useEffect(() => {
     setDraft(String(node.attrs.latex || ''));
   }, [node.attrs.latex]);
 
-  const html = katex.renderToString(
-    editing ? draft : String(node.attrs.latex || ''),
-    { throwOnError: false, displayMode: true },
-  );
+  const previewSource = editing ? draft : String(node.attrs.latex || '');
+  const html = katex.renderToString(previewSource || '\\square', {
+    throwOnError: false,
+    displayMode: true,
+  });
 
   const commit = () => {
     updateAttributes({ latex: draft.trim() || '0' });
+    setEditing(false);
+  };
+
+  const cancel = () => {
+    setDraft(String(node.attrs.latex || ''));
     setEditing(false);
   };
 
@@ -211,7 +216,7 @@ export const MathBlockView: React.FC<NodeViewProps> = ({
           draft={draft}
           onChangeDraft={setDraft}
           onCommit={commit}
-          onCancel={() => setEditing(false)}
+          onCancel={cancel}
         />
       )}
     </NodeViewWrapper>

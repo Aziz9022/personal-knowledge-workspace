@@ -1,4 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  FormulaCalculatorKeypad,
+  useFormulaInputHelpers,
+} from './FormulaCalculatorKeypad';
 
 export type SimpleFormulaKind =
   | 'plain'
@@ -9,27 +13,8 @@ export type SimpleFormulaKind =
   | 'sqrt'
   | 'matrix';
 
-export const MATH_SYMBOLS = [
-  { display: '±', tex: '\\pm ' },
-  { display: '×', tex: '\\times ' },
-  { display: '≤', tex: '\\le ' },
-  { display: '≥', tex: '\\ge ' },
-  { display: '≠', tex: '\\neq ' },
-  { display: '≈', tex: '\\approx ' },
-  { display: '∞', tex: '\\infty' },
-  { display: 'π', tex: '\\pi' },
-  { display: 'θ', tex: '\\theta' },
-  { display: 'μ', tex: '\\mu' },
-  { display: 'σ', tex: '\\sigma' },
-  { display: 'λ', tex: '\\lambda' },
-  { display: 'α', tex: '\\alpha' },
-  { display: 'β', tex: '\\beta' },
-  { display: '→', tex: '\\to ' },
-  { display: '∈', tex: '\\in ' },
-];
-
 const FORMULA_PRESETS: Array<[SimpleFormulaKind, string]> = [
-  ['plain', 'Free Expression'],
+  ['plain', 'Calculator'],
   ['fraction', 'Fraction (a/b)'],
   ['integral', 'Integral (∫)'],
   ['sum', 'Summation (∑)'],
@@ -60,9 +45,18 @@ export const FormulaEditorPanel: React.FC<FormulaEditorPanelProps> = ({
   const [valD, setValD] = useState('x');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  const {
+    inputRef,
+    insertAtCursor,
+    backspaceAtCursor,
+    moveCursor,
+    clearDraft,
+  } = useFormulaInputHelpers(draft, onChangeDraft);
+
   useEffect(() => {
     if (mode === 'code') textareaRef.current?.focus();
-  }, [mode]);
+    else if (kind === 'plain') inputRef.current?.focus();
+  }, [mode, kind, inputRef]);
 
   const assembleSimpleLatex = (
     nextKind: SimpleFormulaKind,
@@ -156,10 +150,13 @@ export const FormulaEditorPanel: React.FC<FormulaEditorPanelProps> = ({
   return (
     <div
       contentEditable={false}
-      className="mt-1 rounded-md border bg-popover p-3 text-popover-foreground shadow-sm no-print space-y-3"
+      data-formula-editor="true"
+      onKeyDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+      className="mt-1.5 rounded-md border bg-popover p-3 text-popover-foreground shadow-md no-print space-y-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-semibold">Formula Editor</span>
+        <span className="text-xs font-semibold">Formula Calculator</span>
         <div className="flex rounded-md bg-muted p-0.5 text-xs">
           <button
             type="button"
@@ -206,25 +203,30 @@ export const FormulaEditorPanel: React.FC<FormulaEditorPanelProps> = ({
           </div>
 
           {kind === 'plain' ? (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               <input
+                ref={inputRef}
                 value={draft}
                 onChange={(e) => onChangeDraft(e.target.value)}
-                placeholder="Type values or formula (e.g. E = mc^2 or P(A|B) = 0.75)"
-                className="w-full rounded border bg-background px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                onKeyDown={(e) => {
+                  e.stopPropagation();
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    onCommit();
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    onCancel();
+                  }
+                }}
+                placeholder="Tap calculator keys or type (e.g. y = \frac{x^2}{2})"
+                className="w-full rounded border bg-background px-2.5 py-1.5 text-sm font-mono focus:outline-none focus:ring-1 focus:ring-ring"
               />
-              <div className="flex flex-wrap gap-1">
-                {MATH_SYMBOLS.map((sym) => (
-                  <button
-                    key={sym.display}
-                    type="button"
-                    onClick={() => onChangeDraft(draft + sym.tex)}
-                    className="rounded border px-2 py-0.5 text-xs hover:bg-accent"
-                  >
-                    {sym.display}
-                  </button>
-                ))}
-              </div>
+              <FormulaCalculatorKeypad
+                onInsert={insertAtCursor}
+                onBackspace={backspaceAtCursor}
+                onClear={clearDraft}
+                onMoveCursor={moveCursor}
+              />
             </div>
           ) : (
             <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 text-xs">
@@ -316,10 +318,12 @@ export const FormulaEditorPanel: React.FC<FormulaEditorPanelProps> = ({
           value={draft}
           onChange={(e) => onChangeDraft(e.target.value)}
           onKeyDown={(e) => {
+            e.stopPropagation();
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
               e.preventDefault();
               onCommit();
             } else if (e.key === 'Escape') {
+              e.preventDefault();
               onCancel();
             }
           }}

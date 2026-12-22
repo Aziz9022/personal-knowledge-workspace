@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy — Personal Knowledge Workspace</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        line-height: 1.65;
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 2.5rem 1.25rem;
+        color: #18181b;
+        background: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          color: #f4f4f5;
+          background: #09090b;
+        }
+        a {
+          color: #60a5fa;
+        }
+        .card {
+          border-color: #27272a;
+          background: #18181b;
+        }
+      }
+      h1 {
+        font-size: 1.75rem;
+        margin-bottom: 0.25rem;
+      }
+      h2 {
+        font-size: 1.15rem;
+        margin-top: 1.75rem;
+      }
+      .muted {
+        color: #71717a;
+        font-size: 0.9rem;
+      }
+      .card {
+        border: 1px solid #e4e4e7;
+        border-radius: 8px;
+        padding: 1rem 1.25rem;
+        margin: 1.25rem 0;
+        background: #fafafa;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.9em;
+      }
+    </style>
+  </head>
+  <body>
+    <p><a href="./">← Back to Personal Knowledge Workspace</a></p>
+    <h1>Privacy Policy</h1>
+    <p class="muted">Last updated: December 22, 2026</p>
+
+    <div class="card">
+      <strong>Summary:</strong> Personal Knowledge Workspace is an offline-first, client-side encrypted web application. We do not operate a backend database, do not collect analytics or advertising trackers, and never receive your notes or workspace passwords.
+    </div>
+
+    <h2>1. Local Data &amp; Client-Side Encryption</h2>
+    <p>
+      All notes, titles, sections, subsections, attachments, revisions, and drafts are stored locally in your browser's IndexedDB. Before storage, records are encrypted locally on your device using <strong>PBKDF2 (SHA-256)</strong> key derivation and <strong>AES-GCM (256-bit)</strong> encryption via the Web Crypto API. Encryption keys and the search index remain in memory only while the workspace is unlocked and are cleared immediately when you lock the workspace or close the tab.
+    </p>
+
+    <h2>2. Hosting &amp; Static Assets</h2>
+    <p>
+      This application is hosted as a static site on GitHub Pages. No personal workspace data, notes, or passwords are ever transmitted to GitHub or any application server.
+    </p>
+
+    <h2>3. Optional Google Drive Integration</h2>
+    <p>
+      If you choose to use the optional Google Drive backup feature, the application uses Google Identity Services in your browser to request OAuth 2.0 access for:
+    </p>
+    <ul>
+      <li><code>https://www.googleapis.com/auth/drive.file</code> — strictly limited to reading and writing encrypted <code>.knowledgebackup</code> files created or opened by this app in your own Google Drive.</li>
+      <li><code>openid</code>, <code>email</code>, <code>profile</code> — used solely to display the signed-in Google account name and email inside the app's Settings or Restore screen.</li>
+    </ul>
+    <p>
+      OAuth access tokens are held in browser memory for your active session only and are never persisted or shared with any third party. Backups uploaded to Google Drive are encrypted locally as <code>.knowledgebackup</code> files before upload.
+    </p>
+
+    <h2>4. Data Control &amp; Deletion</h2>
+    <p>
+      You have full control over your data at all times. You can delete individual notes, empty the Recycle Bin, clear browser site data to remove all local IndexedDB storage, delete backup files from your Google Drive, or revoke the app's access at any time via your <a href="https://myaccount.google.com/permissions" rel="noopener noreferrer">Google Account Permissions</a>.
+    </p>
+
+    <h2>5. Contact</h2>
+    <p>
+      For questions or issues regarding this open-source project, please open an issue on the <a href="https://github.com/Aziz9022/personal-knowledge-workspace" rel="noopener noreferrer">GitHub repository</a>.
+    </p>
+  </body>
+</html>

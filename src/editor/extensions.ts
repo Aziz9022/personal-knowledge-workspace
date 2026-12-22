@@ -18,6 +18,7 @@ import {
   ToggleBlockView,
   WikiLinkView,
 } from './NodeViews';
+import { requestAutoOpenFormula } from './FormulaCalculatorKeypad';
 
 export const lowlight = createLowlight(common);
 lowlight.register('python', python);
@@ -64,7 +65,15 @@ export const MathInline = Node.create({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(MathInlineView);
+    return ReactNodeViewRenderer(MathInlineView, {
+      stopEvent: ({ event }) => {
+        const target = event.target as HTMLElement | null;
+        return Boolean(
+          target?.closest('input, textarea, select, button, [data-formula-editor]'),
+        );
+      },
+      ignoreMutation: () => true,
+    });
   },
 
   addInputRules() {
@@ -104,7 +113,15 @@ export const MathBlock = Node.create({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(MathBlockView);
+    return ReactNodeViewRenderer(MathBlockView, {
+      stopEvent: ({ event }) => {
+        const target = event.target as HTMLElement | null;
+        return Boolean(
+          target?.closest('input, textarea, select, button, [data-formula-editor]'),
+        );
+      },
+      ignoreMutation: () => true,
+    });
   },
 
   addInputRules() {
@@ -113,6 +130,7 @@ export const MathBlock = Node.create({
         find: /^\$\$\s*$/,
         handler: ({ state, range }) => {
           const { tr } = state;
+          requestAutoOpenFormula();
           tr.replaceWith(
             range.from,
             range.to,
