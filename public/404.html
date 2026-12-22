@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Knowledge Workspace</title>
+    <script>
+      // Redirect unknown subpaths on GitHub Pages back to the SPA root without a 404
+      (function () {
+        var base = '/personal-knowledge-workspace/';
+        var full = location.pathname + location.search + location.hash;
+        sessionStorage.setItem('pkw_spa_redirect', full);
+        if (location.pathname.indexOf(base) === 0) {
+          location.replace(base);
+        } else {
+          location.replace('/');
+        }
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>
