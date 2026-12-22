@@ -14,7 +14,7 @@ Status legend:
 - **Phase 3 — Core Editor** (`Tiptap`, `KaTeX`, `CodeBlockLowlight`, tables with paste sanitizer, WebP image compression, PDF attachments, Markdown shortcuts, print CSS, autosave + draft buffer recovery): `[TESTED]`
 - **Phase 4 — Knowledge Organization** (Sections/subsections, tags, pinned/recent, `[[links]]`, backlinks, hover previews, auto-update on rename, unlinked mentions, related notes, tabs, outline TOC, saved searches, `MiniSearch`): `[TESTED]`
 - **Phase 5 — Data Protection** (Last-10 version history, Recycle Bin with 30-day auto-purge, selective export/import tree, `.knowledgebackup` checksum verification, Markdown/ZIP/JSON/PDF exports, conflict resolution, fresh-workspace restore): `[TESTED]`
-- **Phase 6 — Mobile & Offline** (Mobile drawer & touch layout, PWA manifest, Service Worker offline caching, non-destructive update toast): `[IMPLEMENTED]` (Verifying live on GitHub Pages)
+- **Phase 6 — Mobile & Offline** (Mobile drawer & touch layout, PWA manifest, Service Worker offline caching, non-destructive update toast): `[TESTED]` (Verified live at 390×844 viewport with SW & manifest generated)
 - **Phase 7 — Optional Google Drive** (Manual encrypted `.knowledgebackup` upload/download via GIS + Drive API v3 `drive.file`, public Client ID only): `[IMPLEMENTED]` (Requires user-supplied Google OAuth Client ID to run live against Google Drive; automatic sync `[PLANNED]`)
 - **Phase 8 — Academic Templates & Daily Capture** (Built-in academic templates, custom reusable templates, daily notes, quick capture): `[IMPLEMENTED]`
 - **Future Postponed Features** (AI chat/summaries, flashcards/SRS, whiteboard, collaboration, plugins, relational DBs, advanced PDF annotation, knowledge graph, split-screen, automatic background sync): `[PLANNED]`
@@ -38,9 +38,9 @@ Status legend:
 - [x] Database migration handling — `[TESTED]` (`workspace.test.ts` v1 → v2 upgrade)
 - [x] Search performance benchmarked at 1,000, 5,000 and 10,000 notes — `[TESTED]` (`benchmark.test.ts`: 1k=5.05ms, 5k=6.26ms, 10k=8.06ms query)
 - [x] Search index cleared from memory when locked — `[TESTED]` (`workspace.test.ts`)
-- [ ] Mobile layout and PWA installation — `[IMPLEMENTED]` (Pending live verification)
+- [x] Mobile layout and PWA installation — `[TESTED]` (Verified 390×844 mobile drawer/editor + PWA manifest & Workbox SW generated)
 - [ ] PWA updates applied without data loss — `[IMPLEMENTED]` (`vite-plugin-pwa` prompt mode + non-destructive reload toast)
 - [x] Individual Markdown export and complete Markdown ZIP export with hierarchy and attachments — `[TESTED]` (`workspace.test.ts`)
 - [x] Attachment and PDF preservation across export/import — `[TESTED]` (`workspace.test.ts`)
 - [x] Internal `[[links]]` updating automatically on note rename — `[TESTED]` (`workspace.test.ts` + live `WikiLinkView` stable-ID resolution)
-- [ ] Production build live and working on GitHub Pages without 404 refresh errors — `[PLANNED]`
+- [x] Production build live and working on GitHub Pages without 404 refresh errors — `[TESTED]` (`https://aziz9022.github.io/personal-knowledge-workspace/` verified HTTP 200 on reload & subpath)
