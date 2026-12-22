@@ -239,17 +239,18 @@ export const GoogleDriveSection: React.FC<GoogleDriveSectionProps> = ({
 
       {driveToken && (
         <div className="space-y-3">
-          <div className="flex flex-wrap gap-2 items-center">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 items-stretch sm:items-center">
             <Input
               type="password"
               placeholder="Backup encryption password (min 4)"
               value={drivePwd}
               onChange={(e) => setDrivePwd(e.target.value)}
-              className="h-8 flex-1 min-w-[200px] text-xs"
+              className="h-9 sm:h-8 w-full sm:flex-1 min-w-0 text-xs"
             />
             <Button
               type="button"
               size="sm"
+              className="w-full sm:w-auto"
               disabled={driveBusy}
               onClick={() => void handleDriveUpload()}
             >
@@ -262,7 +263,7 @@ export const GoogleDriveSection: React.FC<GoogleDriveSectionProps> = ({
             {driveFiles.map((f) => (
               <div
                 key={f.id}
-                className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 text-xs"
               >
                 <div className="min-w-0">
                   <div className="truncate font-medium">{f.name}</div>

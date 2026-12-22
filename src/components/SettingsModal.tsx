@@ -119,18 +119,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl p-0 overflow-hidden">
-        <div className="flex flex-col md:flex-row h-[82vh] max-h-[760px]">
-          <div className="border-b md:border-b-0 md:border-r bg-muted/20 p-3 md:w-52 shrink-0 overflow-x-auto">
-            <DialogHeader className="mb-3 px-2">
+        <div className="flex flex-col md:flex-row h-[88dvh] md:h-[82vh] max-h-[760px] w-full min-w-0 overflow-hidden">
+          <div className="border-b md:border-b-0 md:border-r bg-muted/20 p-3 md:w-52 shrink-0 min-w-0">
+            <DialogHeader className="mb-2.5 px-1 pr-10 md:mb-3 md:px-2 md:pr-2">
               <DialogTitle className="text-base">Settings</DialogTitle>
             </DialogHeader>
-            <nav className="flex md:flex-col gap-1">
+            <nav className="flex md:flex-col gap-1 overflow-x-auto scrollbar-none pb-0.5">
               {NAV_ITEMS.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                  className={`flex items-center gap-2 rounded-md px-2.5 py-2 md:py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                     tab === item.id
                       ? 'bg-accent text-accent-foreground'
                       : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'
@@ -143,7 +143,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </nav>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-5 space-y-5 text-sm">
+          <div className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 sm:p-5 space-y-5 text-sm">
             {tab === 'general' && (
               <GeneralSettingsTab
                 settings={settings}

@@ -177,7 +177,9 @@ export const FormulaCalculatorKeypad: React.FC<FormulaCalculatorKeypadProps> = (
   onClear,
   onMoveCursor,
 }) => {
-  const btnPad = compact ? 'py-1 text-[11px]' : 'py-1.5 text-xs';
+  const btnPad = compact
+    ? 'min-h-[36px] sm:min-h-0 py-1.5 sm:py-1 text-xs sm:text-[11px]'
+    : 'min-h-[38px] sm:min-h-0 py-2 sm:py-1.5 text-xs';
 
   return (
     <div className="space-y-2 select-none">
@@ -266,7 +268,7 @@ export const FormulaCalculatorKeypad: React.FC<FormulaCalculatorKeypadProps> = (
             type="button"
             title={key.title || key.label}
             onClick={() => onInsert(key.insert, key.cursorOffset)}
-            className="rounded border bg-background px-2 py-0.5 text-[11px] hover:bg-accent"
+            className="rounded border bg-background px-2.5 py-1.5 sm:px-2 sm:py-0.5 text-xs sm:text-[11px] hover:bg-accent"
           >
             {key.label}
           </button>

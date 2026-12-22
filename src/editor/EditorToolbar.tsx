@@ -62,7 +62,8 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   const pdfInputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div className="no-print sticky top-0 z-10 flex flex-wrap items-center gap-0.5 border-b bg-background/95 px-3 py-1.5 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+    <div className="no-print sticky top-0 z-10 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+      <div className="flex flex-nowrap overflow-x-auto scrollbar-none md:flex-wrap items-center gap-0.5 px-2 sm:px-3 py-1.5">
       <ToolbarBtn
         onClick={() => editor.chain().focus().undo().run()}
         disabled={!editor.can().undo()}
@@ -135,30 +136,12 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       >
         <Highlighter className="h-4 w-4" />
       </ToolbarBtn>
-      <div className="relative">
+      <div>
         <ToolbarBtn onClick={() => setShowColorMenu((v) => !v)} title="Text Color">
           <span className="text-xs font-bold underline decoration-2 decoration-blue-500">
             A
           </span>
         </ToolbarBtn>
-        {showColorMenu && (
-          <div className="absolute left-0 top-full z-20 mt-1 flex gap-1 rounded-md border bg-popover p-1.5 shadow-md">
-            {TEXT_COLORS.map((c) => (
-              <button
-                key={c.label}
-                type="button"
-                title={c.label}
-                onClick={() => {
-                  if (c.val) editor.chain().focus().setColor(c.val).run();
-                  else editor.chain().focus().unsetColor().run();
-                  setShowColorMenu(false);
-                }}
-                className="h-5 w-5 rounded border"
-                style={{ backgroundColor: c.val || 'transparent' }}
-              />
-            ))}
-          </div>
-        )}
       </div>
       <Divider />
       <ToolbarBtn
@@ -363,6 +346,26 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
           if (file) void onPickPdf(file);
         }}
       />
+      </div>
+      {showColorMenu && (
+        <div className="flex items-center gap-1.5 border-t bg-muted/20 px-3 py-1.5">
+          <span className="text-[11px] text-muted-foreground mr-1">Text color:</span>
+          {TEXT_COLORS.map((c) => (
+            <button
+              key={c.label}
+              type="button"
+              title={c.label}
+              onClick={() => {
+                if (c.val) editor.chain().focus().setColor(c.val).run();
+                else editor.chain().focus().unsetColor().run();
+                setShowColorMenu(false);
+              }}
+              className="h-6 w-6 rounded border"
+              style={{ backgroundColor: c.val || 'transparent' }}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 };
@@ -387,7 +390,7 @@ function ToolbarBtn({
       onClick={onClick}
       title={title}
       aria-label={title}
-      className={`inline-flex h-7 w-7 items-center justify-center rounded text-sm transition-colors disabled:opacity-40 ${
+      className={`inline-flex h-9 w-9 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded text-sm transition-colors disabled:opacity-40 ${
         active
           ? 'bg-accent text-accent-foreground font-semibold'
           : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'

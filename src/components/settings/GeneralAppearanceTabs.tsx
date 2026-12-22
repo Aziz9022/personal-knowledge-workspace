@@ -36,7 +36,7 @@ export const GeneralSettingsTab: React.FC<{
             defaultOpeningPage: e.target.value as WorkspaceSettings['defaultOpeningPage'],
           })
         }
-        className="h-8 rounded border bg-background px-2 text-xs"
+        className="h-9 sm:h-8 w-full sm:w-auto rounded border bg-background px-2 text-xs"
       >
         <option value="last">Last viewed note</option>
         <option value="daily">Today’s daily note</option>
@@ -56,7 +56,7 @@ export const GeneralSettingsTab: React.FC<{
             quickCaptureSectionId: e.target.value || null,
           })
         }
-        className="h-8 rounded border bg-background px-2 text-xs"
+        className="h-9 sm:h-8 w-full sm:w-auto rounded border bg-background px-2 text-xs"
       >
         <option value="">First available (Inbox)</option>
         {activeSections.map((s) => (
@@ -79,7 +79,7 @@ export const GeneralSettingsTab: React.FC<{
             backupReminderDays: Number(e.target.value),
           })
         }
-        className="h-8 rounded border bg-background px-2 text-xs"
+        className="h-9 sm:h-8 w-full sm:w-auto rounded border bg-background px-2 text-xs"
       >
         <option value={3}>Every 3 days</option>
         <option value={7}>Every 7 days</option>
@@ -144,7 +144,7 @@ export const AppearanceSettingsTab: React.FC<{
             theme: e.target.value as WorkspaceSettings['theme'],
           })
         }
-        className="h-8 rounded border bg-background px-2 text-xs"
+        className="h-9 sm:h-8 w-full sm:w-auto rounded border bg-background px-2 text-xs"
       >
         <option value="system">System</option>
         <option value="light">Light</option>
@@ -161,7 +161,7 @@ export const AppearanceSettingsTab: React.FC<{
             uiFontSize: e.target.value as WorkspaceSettings['uiFontSize'],
           })
         }
-        className="h-8 rounded border bg-background px-2 text-xs"
+        className="h-9 sm:h-8 w-full sm:w-auto rounded border bg-background px-2 text-xs"
       >
         <option value="sm">Small</option>
         <option value="md">Medium</option>
@@ -178,7 +178,7 @@ export const AppearanceSettingsTab: React.FC<{
             editorFontSize: e.target.value as WorkspaceSettings['editorFontSize'],
           })
         }
-        className="h-8 rounded border bg-background px-2 text-xs"
+        className="h-9 sm:h-8 w-full sm:w-auto rounded border bg-background px-2 text-xs"
       >
         <option value="sm">Small</option>
         <option value="md">Medium</option>
@@ -195,7 +195,7 @@ export const AppearanceSettingsTab: React.FC<{
             density: e.target.value as WorkspaceSettings['density'],
           })
         }
-        className="h-8 rounded border bg-background px-2 text-xs"
+        className="h-9 sm:h-8 w-full sm:w-auto rounded border bg-background px-2 text-xs"
       >
         <option value="comfortable">Comfortable</option>
         <option value="compact">Compact</option>
@@ -217,7 +217,7 @@ export const AppearanceSettingsTab: React.FC<{
             sidebarWidth: Math.min(420, Math.max(220, Number(e.target.value) || 280)),
           })
         }
-        className="h-8 w-24 text-xs"
+        className="h-9 sm:h-8 w-full sm:w-24 text-xs"
       />
     </SettingRow>
   </div>
@@ -238,7 +238,7 @@ export const EditorSettingsTab: React.FC<{
             editorWidth: e.target.value as WorkspaceSettings['editorWidth'],
           })
         }
-        className="h-8 rounded border bg-background px-2 text-xs"
+        className="h-9 sm:h-8 w-full sm:w-auto rounded border bg-background px-2 text-xs"
       >
         <option value="narrow">Narrow (670px)</option>
         <option value="medium">Medium (768px)</option>
@@ -262,7 +262,7 @@ export const EditorSettingsTab: React.FC<{
             autoSaveMs: Number(e.target.value),
           })
         }
-        className="h-8 rounded border bg-background px-2 text-xs"
+        className="h-9 sm:h-8 w-full sm:w-auto rounded border bg-background px-2 text-xs"
       >
         <option value={500}>Fast (500 ms)</option>
         <option value={900}>Balanced (900 ms)</option>

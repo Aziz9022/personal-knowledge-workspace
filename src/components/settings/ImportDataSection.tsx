@@ -272,11 +272,11 @@ export const ImportDataSection: React.FC<ImportDataSectionProps> = ({
           </Button>
         )}
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto min-w-0">
           <select
             value={mdTargetSectionId}
             onChange={(e) => setMdTargetSectionId(e.target.value)}
-            className="h-8 rounded border bg-background px-2 text-xs"
+            className="h-9 sm:h-8 flex-1 sm:flex-none min-w-0 max-w-full rounded border bg-background px-2 text-xs"
             aria-label="Target section for Markdown import"
           >
             {activeSections.map((s) => (
@@ -363,15 +363,15 @@ export const ImportDataSection: React.FC<ImportDataSectionProps> = ({
           <div className="text-xs font-medium">
             Verify & Decrypt: {pendingBackupFileName}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <Input
               type="password"
               placeholder="Backup file password"
               value={importBackupPwd}
               onChange={(e) => setImportBackupPwd(e.target.value)}
-              className="h-8 text-xs"
+              className="h-9 sm:h-8 min-w-0 w-full text-xs"
             />
-            <Button type="submit" size="sm">
+            <Button type="submit" size="sm" className="w-full sm:w-auto shrink-0">
               Verify Backup
             </Button>
           </div>

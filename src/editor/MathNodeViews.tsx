@@ -77,7 +77,7 @@ export const MathInlineView: React.FC<NodeViewProps> = ({
           data-formula-editor="true"
           onKeyDown={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
-          className="absolute left-0 top-full z-30 mt-1 flex w-[22rem] max-w-[90vw] max-h-[70vh] overflow-y-auto flex-col gap-2 rounded-md border bg-popover p-2.5 text-popover-foreground shadow-lg no-print"
+          className="fixed inset-x-2 bottom-2 sm:inset-auto sm:absolute sm:left-0 sm:top-full z-40 sm:mt-1 flex sm:w-[24rem] max-h-[75dvh] overflow-y-auto flex-col gap-2 rounded-lg sm:rounded-md border bg-popover p-3 sm:p-2.5 text-popover-foreground shadow-2xl sm:shadow-lg no-print"
         >
           <span className="flex items-center justify-between text-[11px]">
             <span className="font-semibold text-foreground">Inline Formula Calculator</span>
@@ -146,18 +146,18 @@ export const MathInlineView: React.FC<NodeViewProps> = ({
             />
           )}
 
-          <span className="flex items-center justify-end gap-1.5">
+          <span className="flex items-center justify-end gap-2 pt-1">
             <button
               type="button"
               onClick={cancel}
-              className="rounded border px-2 py-0.5 text-[11px] hover:bg-accent"
+              className="rounded border px-3 py-1.5 sm:px-2 sm:py-0.5 text-xs sm:text-[11px] hover:bg-accent"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={commit}
-              className="rounded bg-primary px-2.5 py-0.5 text-[11px] text-primary-foreground"
+              className="rounded bg-primary px-3.5 py-1.5 sm:px-2.5 sm:py-0.5 text-xs sm:text-[11px] text-primary-foreground"
             >
               Done
             </button>

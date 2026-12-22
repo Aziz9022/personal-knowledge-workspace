@@ -156,32 +156,35 @@ export const ExportDataSection: React.FC<ExportDataSectionProps> = ({
         <div className="text-xs font-semibold">
           1. Portable Encrypted Backup (.knowledgebackup)
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
           <Input
             type="password"
             placeholder="Backup encryption password (min 4 chars)"
             value={exportBackupPwd}
             onChange={(e) => setExportBackupPwd(e.target.value)}
-            className="h-8 flex-1 min-w-[200px] text-xs"
+            className="h-9 sm:h-8 w-full sm:flex-1 min-w-0 text-xs"
           />
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => void handleExport('knowledgebackup')}
-          >
-            <Download className="h-3.5 w-3.5" />
-            Export .knowledgebackup
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void handleShareBackup()}
-            title="Send encrypted backup directly to Google Drive, Files, or other apps"
-          >
-            <Share2 className="h-3.5 w-3.5" />
-            Share
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              className="flex-1 sm:flex-none"
+              onClick={() => void handleExport('knowledgebackup')}
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export .knowledgebackup
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleShareBackup()}
+              title="Send encrypted backup directly to Google Drive, Files, or other apps"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              Share
+            </Button>
+          </div>
         </div>
       </div>
 

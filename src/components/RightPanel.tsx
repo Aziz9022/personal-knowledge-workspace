@@ -100,13 +100,13 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   }, [activeNotes, activeNote]);
 
   return (
-    <aside className="no-print flex h-full w-72 shrink-0 flex-col border-l bg-muted/10">
-      <div className="flex items-center border-b p-1 text-xs">
+    <aside className="no-print flex h-full w-[88vw] max-w-72 sm:w-72 shrink-0 flex-col border-l bg-muted/10">
+      <div className="flex items-center border-b p-1.5 sm:p-1 text-xs">
         <div className="grid flex-1 grid-cols-3">
           <button
             type="button"
             onClick={() => setTab('outline')}
-            className={`flex items-center justify-center gap-1 rounded py-1.5 font-medium ${
+            className={`flex items-center justify-center gap-1 rounded py-2 sm:py-1.5 font-medium ${
               tab === 'outline'
                 ? 'bg-background text-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
@@ -118,7 +118,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           <button
             type="button"
             onClick={() => setTab('links')}
-            className={`flex items-center justify-center gap-1 rounded py-1.5 font-medium ${
+            className={`flex items-center justify-center gap-1 rounded py-2 sm:py-1.5 font-medium ${
               tab === 'links'
                 ? 'bg-background text-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
@@ -130,7 +130,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           <button
             type="button"
             onClick={() => setTab('history')}
-            className={`flex items-center justify-center gap-1 rounded py-1.5 font-medium ${
+            className={`flex items-center justify-center gap-1 rounded py-2 sm:py-1.5 font-medium ${
               tab === 'history'
                 ? 'bg-background text-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
@@ -144,10 +144,10 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="ml-1 rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden"
+            className="ml-1 inline-flex h-9 w-9 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden"
             aria-label="Close right panel"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-4 w-4" />
           </button>
         )}
       </div>

@@ -56,7 +56,7 @@ export const PrivacySettingsTab: React.FC<{
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between pr-10">
+      <div className="flex flex-wrap items-center justify-between gap-2 pr-10">
         <h3 className="text-base font-semibold">Privacy & Encryption</h3>
         <Button type="button" variant="destructive" size="sm" onClick={onLockWorkspace}>
           <Lock className="h-3.5 w-3.5" />
@@ -76,7 +76,7 @@ export const PrivacySettingsTab: React.FC<{
               autoLockMinutes: Number(e.target.value),
             })
           }
-          className="h-8 rounded border bg-background px-2 text-xs"
+          className="h-9 sm:h-8 w-full sm:w-auto rounded border bg-background px-2 text-xs"
         >
           <option value={5}>5 minutes</option>
           <option value={15}>15 minutes</option>
@@ -102,6 +102,7 @@ export const PrivacySettingsTab: React.FC<{
             value={currentPwd}
             onChange={(e) => setCurrentPwd(e.target.value)}
             disabled={pwdBusy}
+            className="min-w-0 w-full"
           />
           <Input
             type="password"
@@ -109,6 +110,7 @@ export const PrivacySettingsTab: React.FC<{
             value={newPwd}
             onChange={(e) => setNewPwd(e.target.value)}
             disabled={pwdBusy}
+            className="min-w-0 w-full"
           />
           <Input
             type="password"
@@ -116,6 +118,7 @@ export const PrivacySettingsTab: React.FC<{
             value={confirmPwd}
             onChange={(e) => setConfirmPwd(e.target.value)}
             disabled={pwdBusy}
+            className="min-w-0 w-full"
           />
         </div>
         {pwdMessage && (
@@ -249,8 +252,14 @@ export const StorageSettingsTab: React.FC<{
       </select>
     </SettingRow>
 
-    <div className="flex flex-wrap gap-2">
-      <Button type="button" variant="outline" size="sm" onClick={onOpenRecycleBin}>
+    <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="w-full sm:w-auto justify-center"
+        onClick={onOpenRecycleBin}
+      >
         <Trash2 className="h-3.5 w-3.5" />
         Manage Recycle Bin ({stats?.deletedCount ?? 0} notes)
       </Button>
@@ -258,6 +267,7 @@ export const StorageSettingsTab: React.FC<{
         type="button"
         variant="outline"
         size="sm"
+        className="w-full sm:w-auto justify-center"
         onClick={async () => {
           const dump = await workspaceStore.exportEmergencyRawDump();
           triggerFileDownload(

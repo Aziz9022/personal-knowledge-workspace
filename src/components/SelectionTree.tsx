@@ -117,14 +117,14 @@ export const SelectionTree: React.FC<SelectionTreeProps> = ({
 
   return (
     <div className="space-y-2.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative flex-1 min-w-[160px]">
+      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+        <div className="relative w-full sm:w-auto sm:flex-1 min-w-0">
           <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
           <Input
             value={filterText}
             onChange={(e) => setFilterText(e.target.value)}
             placeholder="Filter tree by title…"
-            className="h-8 pl-8 text-xs"
+            className="h-8 pl-8 text-xs w-full min-w-0"
           />
         </div>
         <Button type="button" variant="outline" size="sm" onClick={selectAll}>

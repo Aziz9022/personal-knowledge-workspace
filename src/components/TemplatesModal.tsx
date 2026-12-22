@@ -98,23 +98,23 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl">
-        <DialogHeader>
+      <DialogContent className="max-w-3xl max-h-[88dvh] flex flex-col overflow-hidden">
+        <DialogHeader className="pr-10">
           <DialogTitle>Academic & Custom Note Templates ({templates.length})</DialogTitle>
           <DialogDescription>
             Create structured notes from reusable templates or save your current note as a template.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs w-full sm:w-auto">
             <select
               value={resolvedSectionId}
               onChange={(e) => {
                 setSectionId(e.target.value);
                 setSubsectionId('');
               }}
-              className="h-8 rounded border bg-background px-2"
+              className="h-9 sm:h-8 rounded border bg-background px-2 min-w-0"
               aria-label="Target section"
             >
               {activeSections.map((s) => (
@@ -128,7 +128,7 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
               <select
                 value={subsectionId}
                 onChange={(e) => setSubsectionId(e.target.value)}
-                className="h-8 rounded border bg-background px-2"
+                className="h-9 sm:h-8 rounded border bg-background px-2 min-w-0"
                 aria-label="Target subsection"
               >
                 <option value="">No subsection</option>
@@ -144,7 +144,7 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
               value={customTitle}
               onChange={(e) => setCustomTitle(e.target.value)}
               placeholder="Optional note title…"
-              className="h-8 w-44 text-xs"
+              className="h-9 sm:h-8 w-full sm:w-44 text-xs"
             />
           </div>
 
@@ -153,6 +153,7 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
               type="button"
               variant="outline"
               size="sm"
+              className="w-full sm:w-auto"
               onClick={() => setSaveMode((v) => !v)}
             >
               <Plus className="h-3.5 w-3.5" />
@@ -169,16 +170,16 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter templates by name or topic…"
-              className="h-8 pl-8 text-xs"
+              className="h-9 sm:h-8 pl-8 text-xs"
             />
           </div>
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-nowrap overflow-x-auto scrollbar-none sm:flex-wrap gap-1 pb-0.5">
             {categories.map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                className={`rounded-md border px-2.5 py-1 sm:px-2 sm:py-0.5 text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors ${
                   selectedCategory === cat
                     ? 'bg-primary text-primary-foreground border-primary'
                     : 'bg-background text-muted-foreground hover:bg-accent hover:text-foreground'
@@ -230,7 +231,7 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
           </form>
         )}
 
-        <div className="grid gap-2.5 max-h-[48vh] overflow-y-auto sm:grid-cols-2">
+        <div className="grid gap-2.5 flex-1 min-h-0 overflow-y-auto sm:grid-cols-2 pr-0.5">
           {filteredTemplates.map((tpl) => (
             <div
               key={tpl.id}

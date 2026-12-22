@@ -22,12 +22,12 @@ export const NoteHeader: React.FC<NoteHeaderProps> = ({
   onChangeTagInput,
   onSubmitTag,
 }) => (
-  <div className="mx-auto w-full max-w-3xl px-4 pt-5 pb-2 sm:px-8">
+  <div className="mx-auto w-full max-w-3xl px-3 pt-2.5 pb-1.5 sm:px-8 sm:pt-5 sm:pb-2">
     <input
       value={note.title}
       onChange={(e) => onChangeTitle(e.target.value)}
       placeholder="Note title…"
-      className="w-full bg-transparent text-2xl sm:text-3xl font-bold tracking-tight focus:outline-none"
+      className="w-full bg-transparent text-xl sm:text-3xl font-bold tracking-tight focus:outline-none"
     />
     <div className="no-print mt-2 flex flex-wrap items-center gap-1.5 text-xs">
       {note.tags.map((t) => (

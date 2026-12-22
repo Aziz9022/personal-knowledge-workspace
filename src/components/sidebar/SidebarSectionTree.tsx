@@ -146,9 +146,9 @@ export const SidebarSectionTree: React.FC<SidebarSectionTreeProps> = ({
                     type="button"
                     onClick={() => onCreateNote(sec.id, null)}
                     title="New note in section"
-                    className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                    className="rounded p-1.5 sm:p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
                   >
-                    <Plus className="h-3 w-3" />
+                    <Plus className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                   </button>
                   <button
                     type="button"
@@ -156,9 +156,9 @@ export const SidebarSectionTree: React.FC<SidebarSectionTreeProps> = ({
                       setMenuSectionId(menuSectionId === sec.id ? null : sec.id)
                     }
                     title="Section actions"
-                    className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                    className="rounded p-1.5 sm:p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
                   >
-                    <MoreHorizontal className="h-3 w-3" />
+                    <MoreHorizontal className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                   </button>
                 </div>
               </div>
@@ -312,9 +312,9 @@ export const SidebarSectionTree: React.FC<SidebarSectionTreeProps> = ({
                               type="button"
                               onClick={() => onCreateNote(sec.id, sub.id)}
                               title="New note in subsection"
-                              className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                              className="rounded p-1.5 sm:p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                             >
-                              <Plus className="h-3 w-3" />
+                              <Plus className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                             </button>
                             <button
                               type="button"
@@ -322,9 +322,9 @@ export const SidebarSectionTree: React.FC<SidebarSectionTreeProps> = ({
                                 setMenuSubId(menuSubId === sub.id ? null : sub.id)
                               }
                               title="Subsection actions"
-                              className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                              className="rounded p-1.5 sm:p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                             >
-                              <MoreHorizontal className="h-3 w-3" />
+                              <MoreHorizontal className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                             </button>
                           </div>
                         </div>

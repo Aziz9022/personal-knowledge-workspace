@@ -102,18 +102,18 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl p-0 overflow-hidden">
+      <DialogContent className="max-w-2xl p-0 overflow-hidden max-h-[88dvh] flex flex-col">
         <DialogHeader className="sr-only">
           <DialogTitle>Global Search</DialogTitle>
         </DialogHeader>
-        <div className="flex items-center border-b pl-3 pr-11 py-2.5 gap-2">
+        <div className="flex items-center border-b pl-3 pr-12 py-2.5 gap-2">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
           <input
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search notes, contents, sections, or tags…"
-            className="flex-1 bg-transparent text-sm focus:outline-none"
+            placeholder="Search notes, sections, tags…"
+            className="flex-1 min-w-0 bg-transparent text-sm focus:outline-none"
           />
           {query && (
             <button
@@ -144,7 +144,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               setSectionId(e.target.value);
               setSubsectionId('');
             }}
-            className="h-7 rounded border bg-background px-2 text-xs"
+            className="h-8 sm:h-7 rounded border bg-background px-2 text-xs max-w-full"
             aria-label="Filter by section"
           >
             <option value="">All sections</option>
@@ -159,7 +159,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             <select
               value={subsectionId}
               onChange={(e) => setSubsectionId(e.target.value)}
-              className="h-7 rounded border bg-background px-2 text-xs"
+              className="h-8 sm:h-7 rounded border bg-background px-2 text-xs max-w-full"
               aria-label="Filter by subsection"
             >
               <option value="">All subsections</option>
@@ -174,7 +174,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           <select
             value={tag}
             onChange={(e) => setTag(e.target.value)}
-            className="h-7 rounded border bg-background px-2 text-xs"
+            className="h-8 sm:h-7 rounded border bg-background px-2 text-xs max-w-full"
             aria-label="Filter by tag"
           >
             <option value="">All tags</option>
@@ -208,7 +208,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           </form>
         )}
 
-        <div className="max-h-[58vh] overflow-y-auto divide-y">
+        <div className="flex-1 min-h-0 overflow-y-auto divide-y">
           {results.map((item) => (
             <button
               key={item.noteId}

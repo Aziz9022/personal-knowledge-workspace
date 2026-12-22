@@ -50,27 +50,28 @@ export const DataManagementTab: React.FC<DataManagementTabProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 pr-10">
-        <h3 className="text-base font-semibold">Data Management & Portability</h3>
-        <div className="flex gap-1 rounded-md bg-muted p-1 text-xs">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 border-b pb-3 pr-0 sm:pr-10">
+        <h3 className="text-base font-semibold pr-10 sm:pr-0">Data Management & Portability</h3>
+        <div className="grid grid-cols-3 sm:flex gap-1 rounded-md bg-muted p-1 text-xs w-full sm:w-auto">
           {(
             [
-              ['export', 'Export Data'],
-              ['import', 'Import Data'],
-              ['drive', 'Google Drive (Optional)'],
+              ['export', 'Export', 'Export Data'],
+              ['import', 'Import', 'Import Data'],
+              ['drive', 'Drive', 'Google Drive (Optional)'],
             ] as const
-          ).map(([id, label]) => (
+          ).map(([id, shortLabel, fullLabel]) => (
             <button
               key={id}
               type="button"
               onClick={() => onChangeDataSubTab(id)}
-              className={`rounded px-2.5 py-1 font-medium ${
+              className={`rounded px-2 sm:px-2.5 py-1.5 sm:py-1 font-medium text-center truncate ${
                 dataSubTab === id
                   ? 'bg-background shadow-sm'
                   : 'text-muted-foreground'
               }`}
             >
-              {label}
+              <span className="sm:hidden">{shortLabel}</span>
+              <span className="hidden sm:inline">{fullLabel}</span>
             </button>
           ))}
         </div>

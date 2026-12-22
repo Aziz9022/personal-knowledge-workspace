@@ -178,6 +178,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={busy}
                 aria-label="Workspace password"
+                className="h-11 sm:h-10"
               />
             </div>
 
@@ -190,7 +191,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
               </div>
             )}
 
-            <Button type="submit" className="w-full" disabled={busy}>
+            <Button type="submit" className="w-full h-11 sm:h-10" disabled={busy}>
               <Lock className="h-4 w-4" />
               {busy ? 'Decrypting…' : 'Unlock Workspace'}
             </Button>
@@ -259,6 +260,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={busy}
+                className="h-11 sm:h-10"
               />
             </div>
 
@@ -271,6 +273,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 disabled={busy}
+                className="h-11 sm:h-10"
               />
             </div>
 
@@ -305,7 +308,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
               </div>
             )}
 
-            <Button type="submit" className="w-full" disabled={busy}>
+            <Button type="submit" className="w-full h-11 sm:h-10" disabled={busy}>
               {busy ? 'Creating Encrypted Workspace…' : 'Create Workspace'}
             </Button>
           </form>
@@ -329,7 +332,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                 <Button
                   type="button"
                   variant="outline"
-                  className="w-full text-xs"
+                  className="w-full h-10 sm:h-9 text-xs"
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Upload className="h-3.5 w-3.5" />
@@ -338,7 +341,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                 <Button
                   type="button"
                   variant="outline"
-                  className="w-full text-xs"
+                  className="w-full h-10 sm:h-9 text-xs"
                   onClick={() => {
                     if (hasEnvGoogleClientId()) {
                       void handleLoadFromGoogleDrive();
@@ -364,11 +367,12 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                     value={driveClientId}
                     onChange={(e) => setDriveClientId(e.target.value)}
                     placeholder="xxxx.apps.googleusercontent.com"
-                    className="h-8 text-xs"
+                    className="h-10 sm:h-8 text-xs"
                   />
                   <Button
                     type="button"
                     size="sm"
+                    className="h-10 sm:h-8 shrink-0"
                     disabled={busy || !getEffectiveGoogleClientId(driveClientId)}
                     onClick={() => void handleLoadFromGoogleDrive()}
                   >
@@ -409,6 +413,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                 value={backupPassword}
                 onChange={(e) => setBackupPassword(e.target.value)}
                 disabled={busy}
+                className="h-11 sm:h-10"
               />
             </div>
 
@@ -420,6 +425,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                 value={newWorkspacePassword}
                 onChange={(e) => setNewWorkspacePassword(e.target.value)}
                 disabled={busy}
+                className="h-11 sm:h-10"
               />
             </div>
 
@@ -432,7 +438,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
               </div>
             )}
 
-            <Button type="submit" className="w-full" disabled={busy}>
+            <Button type="submit" className="w-full h-11 sm:h-10" disabled={busy}>
               {busy ? 'Verifying & Restoring…' : 'Verify & Restore Workspace'}
             </Button>
           </form>

@@ -36,19 +36,21 @@ export const WorkspaceBanners: React.FC<WorkspaceBannersProps> = ({
 }) => (
   <>
     {showBackupReminder && (
-      <div className="no-print flex items-center justify-between gap-2 border-b bg-amber-500/10 px-4 py-1.5 text-xs">
-        <span className="flex items-center gap-2">
-          <AlertTriangle className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-          {lastBackupAt
-            ? `It has been over ${backupReminderDays} days since your last encrypted backup.`
-            : 'You have not exported an encrypted .knowledgebackup yet. Browser storage is not a permanent solo copy.'}
+      <div className="no-print flex items-center justify-between gap-2 border-b bg-amber-500/10 px-3 sm:px-4 py-1.5 text-xs">
+        <span className="flex items-center gap-2 min-w-0">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span className="line-clamp-2 sm:line-clamp-none">
+            {lastBackupAt
+              ? `It has been over ${backupReminderDays} days since your last encrypted backup.`
+              : 'Export an encrypted .knowledgebackup regularly — browser storage is not a solo copy.'}
+          </span>
         </span>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="h-6 text-[11px]"
+            className="h-7 text-[11px]"
             onClick={onBackupNow}
           >
             Backup Now
@@ -56,7 +58,7 @@ export const WorkspaceBanners: React.FC<WorkspaceBannersProps> = ({
           <button
             type="button"
             onClick={onDismissBackupReminder}
-            className="text-muted-foreground hover:text-foreground"
+            className="inline-flex h-8 w-8 sm:h-6 sm:w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
             aria-label="Dismiss backup reminder"
           >
             <X className="h-3.5 w-3.5" />

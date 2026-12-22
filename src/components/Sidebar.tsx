@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { BookOpen, Cloud, Keyboard, Lock, Settings, Trash2 } from 'lucide-react';
+import { BookOpen, Cloud, Keyboard, Lock, Settings, Trash2, X } from 'lucide-react';
 import type {
   Note,
   SavedSearch,
@@ -133,15 +133,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
             Knowledge Workspace
           </span>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={onLockWorkspace}
-          title="Lock workspace (Ctrl+L)"
-        >
-          <Lock className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="h-9 w-9 sm:h-7 sm:w-7"
+            onClick={onLockWorkspace}
+            title="Lock workspace (Ctrl+L)"
+          >
+            <Lock className="h-4 w-4" />
+          </Button>
+          {mobileCloseDrawer && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="md:hidden h-9 w-9"
+              onClick={mobileCloseDrawer}
+              aria-label="Close navigation menu"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
       </div>
 
       <SidebarQuickActions
@@ -203,7 +218,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onOpenRecycleBin();
             mobileCloseDrawer?.();
           }}
-          className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 hover:bg-accent/60"
+          className="flex w-full items-center justify-between rounded-md px-2.5 py-2 sm:py-1.5 hover:bg-accent/60"
         >
           <span className="flex items-center gap-2">
             <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
@@ -221,7 +236,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onOpenSettings('data', 'drive');
             mobileCloseDrawer?.();
           }}
-          className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 hover:bg-accent/60"
+          className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 sm:py-1.5 hover:bg-accent/60"
         >
           <Cloud className="h-3.5 w-3.5 text-muted-foreground" />
           Google Drive
@@ -232,7 +247,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onOpenSettings('general');
             mobileCloseDrawer?.();
           }}
-          className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 hover:bg-accent/60"
+          className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 sm:py-1.5 hover:bg-accent/60"
         >
           <Settings className="h-3.5 w-3.5 text-muted-foreground" />
           Settings
@@ -243,7 +258,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onOpenSettings('shortcuts');
             mobileCloseDrawer?.();
           }}
-          className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 hover:bg-accent/60"
+          className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 sm:py-1.5 hover:bg-accent/60"
         >
           <Keyboard className="h-3.5 w-3.5 text-muted-foreground" />
           Keyboard Shortcuts
@@ -251,7 +266,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button
           type="button"
           onClick={onLockWorkspace}
-          className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-destructive hover:bg-destructive/10"
+          className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 sm:py-1.5 text-destructive hover:bg-destructive/10"
         >
           <Lock className="h-3.5 w-3.5" />
           Lock Workspace

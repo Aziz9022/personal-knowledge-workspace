@@ -44,6 +44,13 @@ export const FormulaEditorPanel: React.FC<FormulaEditorPanelProps> = ({
   const [valC, setValC] = useState('f(x)');
   const [valD, setValD] = useState('x');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    requestAnimationFrame(() => {
+      panelRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+  }, []);
 
   const {
     inputRef,
@@ -149,11 +156,12 @@ export const FormulaEditorPanel: React.FC<FormulaEditorPanelProps> = ({
 
   return (
     <div
+      ref={panelRef}
       contentEditable={false}
       data-formula-editor="true"
       onKeyDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
-      className="mt-1.5 rounded-md border bg-popover p-3 text-popover-foreground shadow-md no-print space-y-3"
+      className="mt-1.5 rounded-md border bg-popover p-3 text-popover-foreground shadow-md no-print space-y-3 max-h-[75dvh] overflow-y-auto"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-semibold">Formula Calculator</span>
@@ -185,13 +193,13 @@ export const FormulaEditorPanel: React.FC<FormulaEditorPanelProps> = ({
 
       {mode === 'simple' ? (
         <div className="space-y-3">
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-nowrap overflow-x-auto scrollbar-none sm:flex-wrap gap-1.5 pb-0.5">
             {FORMULA_PRESETS.map(([k, label]) => (
               <button
                 key={k}
                 type="button"
                 onClick={() => applyKindPreset(k)}
-                className={`rounded border px-2 py-1 text-xs transition-colors ${
+                className={`rounded border px-2.5 py-1.5 sm:px-2 sm:py-1 text-xs whitespace-nowrap shrink-0 transition-colors ${
                   kind === k
                     ? 'bg-primary text-primary-foreground border-primary'
                     : 'bg-background hover:bg-accent'
@@ -336,14 +344,14 @@ export const FormulaEditorPanel: React.FC<FormulaEditorPanelProps> = ({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded border px-2.5 py-1 text-xs hover:bg-accent"
+          className="rounded border px-3.5 py-2 sm:px-2.5 sm:py-1 text-xs hover:bg-accent"
         >
           Cancel
         </button>
         <button
           type="button"
           onClick={onCommit}
-          className="rounded bg-primary px-3 py-1 text-xs text-primary-foreground"
+          className="rounded bg-primary px-4 py-2 sm:px-3 sm:py-1 text-xs text-primary-foreground"
         >
           Save Formula
         </button>

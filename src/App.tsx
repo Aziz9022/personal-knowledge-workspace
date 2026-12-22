@@ -353,7 +353,7 @@ export function App() {
 
   return (
     <div
-      className={`flex h-screen w-screen overflow-hidden bg-background text-foreground ${uiSizeClass}`}
+      className={`flex h-[100dvh] w-screen overflow-hidden bg-background text-foreground ${uiSizeClass}`}
     >
       {sidebarOpen && !settings.distractionFree && (
         <div
