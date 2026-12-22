@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Shield,
   Sliders,
+  Smartphone,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -85,6 +86,9 @@ interface SettingsModalProps {
   onOpenRecycleBin: () => void;
   onExportActiveMarkdown: () => void;
   onPrintActivePdf: () => void;
+  canInstallPwa?: boolean;
+  isPwaInstalled?: boolean;
+  onInstallPwa?: () => Promise<boolean>;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -104,6 +108,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onOpenRecycleBin,
   onExportActiveMarkdown,
   onPrintActivePdf,
+  canInstallPwa = false,
+  isPwaInstalled = false,
+  onInstallPwa,
 }) => {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [dataSubTab, setDataSubTab] = useState<'export' | 'import' | 'drive'>(
@@ -537,6 +544,50 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <option value={30}>Every 30 days</option>
                   </select>
                 </SettingRow>
+
+                <div className="rounded-md border bg-muted/20 p-3.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Smartphone className="h-4 w-4 text-muted-foreground" />
+                      <div>
+                        <div className="text-xs font-medium">
+                          Install App (Progressive Web App)
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          Install Knowledge Workspace on your desktop or mobile home screen for offline access.
+                        </div>
+                      </div>
+                    </div>
+
+                    {isPwaInstalled ? (
+                      <Badge variant="default" className="text-[11px]">
+                        Installed
+                      </Badge>
+                    ) : canInstallPwa && onInstallPwa ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => void onInstallPwa()}
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Install App
+                      </Button>
+                    ) : (
+                      <Badge variant="outline" className="text-[11px]">
+                        Browser Menu Required
+                      </Badge>
+                    )}
+                  </div>
+
+                  {!isPwaInstalled && !canInstallPwa && (
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      One-click install appears automatically in Chrome/Edge on the live
+                      HTTPS build (not in local dev mode). On iOS Safari, tap{' '}
+                      <strong>Share → Add to Home Screen</strong>; on Android Chrome/Edge,
+                      tap <strong>⋮ → Install app</strong>.
+                    </p>
+                  )}
+                </div>
               </div>
             )}
 

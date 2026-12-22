@@ -58,6 +58,11 @@ import { RecycleBinModal } from '@/components/RecycleBinModal';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
 export function App() {
   const [booting, setBooting] = useState(true);
   const [isInitialized, setIsInitialized] = useState(false);
@@ -118,7 +123,43 @@ export function App() {
   const pendingNoteRef = useRef<Note | null>(null);
   const resizingRef = useRef(false);
 
-  // PWA Service Worker update prompt
+  // PWA Service Worker update prompt & Install prompt
+  const [deferredInstallPrompt, setDeferredInstallPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [isPwaInstalled, setIsPwaInstalled] = useState<boolean>(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(display-mode: standalone)').matches
+      : false,
+  );
+
+  useEffect(() => {
+    const handleBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const handleInstalled = () => {
+      setIsPwaInstalled(true);
+      setDeferredInstallPrompt(null);
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    window.addEventListener('appinstalled', handleInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      window.removeEventListener('appinstalled', handleInstalled);
+    };
+  }, []);
+
+  const handleInstallPwa = useCallback(async (): Promise<boolean> => {
+    if (!deferredInstallPrompt) return false;
+    await deferredInstallPrompt.prompt();
+    const { outcome } = await deferredInstallPrompt.userChoice;
+    if (outcome === 'accepted') {
+      setDeferredInstallPrompt(null);
+      return true;
+    }
+    return false;
+  }, [deferredInstallPrompt]);
+
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
@@ -1747,6 +1788,9 @@ export function App() {
           setSettingsOpen(false);
           setTimeout(() => window.print(), 150);
         }}
+        canInstallPwa={Boolean(deferredInstallPrompt)}
+        isPwaInstalled={isPwaInstalled}
+        onInstallPwa={handleInstallPwa}
       />
 
       <TemplatesModal
