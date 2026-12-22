@@ -1,8 +1,8 @@
 /**
- * Optional Phase 7 module: Manual & Device-Aware Google Drive Backup
- * Uses Google Identity Services (GIS) in-browser OAuth2 implicit/token flow
- * with minimal `drive.file` scope. No client secrets are stored in this repo;
- * the user supplies their own public Google OAuth Client ID in Settings.
+ * Optional Phase 7 module: Google Sign-In & Direct Google Drive Backup
+ * Uses Google Identity Services (GIS) in-browser OAuth 2.0 token flow
+ * with `drive.file` + basic profile scopes. No client secrets are stored
+ * in this repo; uses VITE_GOOGLE_CLIENT_ID or a user-supplied Client ID in Settings.
  */
 
 export interface DriveBackupFileSummary {
@@ -17,10 +17,24 @@ export interface DriveBackupFileSummary {
   };
 }
 
-const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+export interface GoogleUserProfile {
+  email: string;
+  name?: string;
+  picture?: string;
+}
+
+const DRIVE_SCOPES =
+  'https://www.googleapis.com/auth/drive.file openid email profile';
 const GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client';
 
 let gisLoadPromise: Promise<void> | null = null;
+
+export function getEffectiveGoogleClientId(settingsClientId?: string): string {
+  const custom = settingsClientId?.trim();
+  if (custom) return custom;
+  const envId = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim();
+  return envId || '';
+}
 
 export function loadGoogleIdentityServices(): Promise<void> {
   if (typeof window === 'undefined') {
@@ -40,16 +54,26 @@ export function loadGoogleIdentityServices(): Promise<void> {
     script.onload = () => resolve();
     script.onerror = () => {
       gisLoadPromise = null;
-      reject(new Error('Failed to load Google Identity Services script. Check network/offline status.'));
+      reject(
+        new Error(
+          'Failed to load Google Identity Services script. Check network/offline status.',
+        ),
+      );
     };
     document.head.appendChild(script);
   });
   return gisLoadPromise;
 }
 
-export async function requestGoogleAccessToken(clientId: string): Promise<string> {
-  if (!clientId.trim()) {
-    throw new Error('Google OAuth Client ID is required in Settings -> Data Management.');
+export async function requestGoogleAccessToken(
+  clientId: string,
+  forceConsent = true,
+): Promise<string> {
+  const effectiveId = getEffectiveGoogleClientId(clientId);
+  if (!effectiveId) {
+    throw new Error(
+      'Enter a Google OAuth 2.0 Client ID in Settings -> Data Management -> Google Drive first.',
+    );
   }
   await loadGoogleIdentityServices();
 
@@ -69,18 +93,53 @@ export async function requestGoogleAccessToken(clientId: string): Promise<string
 
   return new Promise((resolve, reject) => {
     const tokenClient = win.google.accounts.oauth2.initTokenClient({
-      client_id: clientId.trim(),
-      scope: DRIVE_SCOPE,
+      client_id: effectiveId,
+      scope: DRIVE_SCOPES,
       callback: (resp) => {
         if (resp.error || !resp.access_token) {
-          reject(new Error(resp.error || 'Google authentication was cancelled or failed.'));
+          reject(
+            new Error(resp.error || 'Google authentication was cancelled or failed.'),
+          );
         } else {
           resolve(resp.access_token);
         }
       },
     });
-    tokenClient.requestAccessToken({ prompt: '' });
+    tokenClient.requestAccessToken({ prompt: forceConsent ? 'consent' : '' });
   });
+}
+
+export async function fetchGoogleUserProfile(
+  accessToken: string,
+): Promise<GoogleUserProfile | null> {
+  try {
+    const response = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (!response.ok) return null;
+    const data = (await response.json()) as Partial<GoogleUserProfile>;
+    if (!data.email) return null;
+    return {
+      email: data.email,
+      name: data.name,
+      picture: data.picture,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function revokeGoogleAccessToken(accessToken: string): void {
+  const win = window as unknown as {
+    google?: {
+      accounts?: {
+        oauth2?: {
+          revoke: (token: string, done?: () => void) => void;
+        };
+      };
+    };
+  };
+  win.google?.accounts?.oauth2?.revoke(accessToken);
 }
 
 export async function uploadBackupToGoogleDrive(

@@ -41,10 +41,14 @@ import {
 } from '@/lib/backup';
 import {
   downloadDriveBackup,
+  fetchGoogleUserProfile,
+  getEffectiveGoogleClientId,
   listDriveBackups,
   requestGoogleAccessToken,
+  revokeGoogleAccessToken,
   uploadBackupToGoogleDrive,
   type DriveBackupFileSummary,
+  type GoogleUserProfile,
 } from '@/lib/gdrive';
 import { requestPersistentStorage, workspaceStore } from '@/lib/db';
 import { formatBytes, formatRelativeDate } from '@/lib/utils';
@@ -148,6 +152,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   // Google Drive optional state
   const [driveToken, setDriveToken] = useState<string | null>(null);
+  const [driveProfile, setDriveProfile] = useState<GoogleUserProfile | null>(null);
   const [driveFiles, setDriveFiles] = useState<DriveBackupFileSummary[]>([]);
   const [drivePwd, setDrivePwd] = useState('');
   const [driveStatus, setDriveStatus] = useState<string | null>(null);
@@ -342,16 +347,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setDriveStatus(null);
     setDriveBusy(true);
     try {
-      const token = await requestGoogleAccessToken(settings.googleDriveClientId ?? '');
+      const token = await requestGoogleAccessToken(
+        settings.googleDriveClientId ?? '',
+        !driveToken,
+      );
       setDriveToken(token);
-      const files = await listDriveBackups(token);
+      const [profile, files] = await Promise.all([
+        fetchGoogleUserProfile(token),
+        listDriveBackups(token),
+      ]);
+      setDriveProfile(profile);
       setDriveFiles(files);
-      setDriveStatus(`Connected to Google Drive (${files.length} backup files found).`);
+      setDriveStatus(
+        `Connected${profile?.email ? ` as ${profile.email}` : ''} (${files.length} backup files found).`,
+      );
     } catch (err) {
       setDriveStatus(err instanceof Error ? err.message : 'Google Drive auth failed.');
     } finally {
       setDriveBusy(false);
     }
+  };
+
+  const handleDriveSignOut = () => {
+    if (driveToken) {
+      revokeGoogleAccessToken(driveToken);
+    }
+    setDriveToken(null);
+    setDriveProfile(null);
+    setDriveFiles([]);
+    setDriveStatus('Disconnected Google Drive session.');
   };
 
   const handleDriveUpload = async () => {
@@ -1284,44 +1308,105 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 {dataSubTab === 'drive' && (
                   <div className="space-y-4">
-                    <div className="rounded-md border bg-muted/20 p-3 text-xs space-y-2">
-                      <div className="font-semibold flex items-center gap-1.5">
-                        <Cloud className="h-4 w-4" />
-                        Optional Google Drive Manual Encrypted Backup
+                    <div className="rounded-md border bg-muted/20 p-3.5 text-xs space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="font-semibold flex items-center gap-1.5">
+                          <Cloud className="h-4 w-4" />
+                          Sign in with Google & Connect Google Drive
+                        </div>
+                        {driveToken && (
+                          <Badge variant="default" className="text-[10px]">
+                            Connected
+                          </Badge>
+                        )}
                       </div>
                       <p className="text-muted-foreground">
-                        Backups are encrypted locally as <code>.knowledgebackup</code>{' '}
-                        before upload using minimal <code>drive.file</code> scope. No OAuth
-                        secrets are stored in this repository—supply your own public Google
-                        OAuth Client ID below.
+                        Sign in with Google to grant permission for{' '}
+                        <code>drive.file</code> (only files created or opened by this app)
+                        and connect your Google Drive directly. Backups are encrypted
+                        locally as <code>.knowledgebackup</code> before upload.
                       </p>
-                      <div className="flex flex-wrap gap-2">
-                        <Input
-                          placeholder="Google OAuth Client ID (xxxx.apps.googleusercontent.com)"
-                          value={settings.googleDriveClientId ?? ''}
-                          onChange={(e) =>
-                            void onUpdateSettings({
-                              ...settings,
-                              googleDriveClientId: e.target.value,
-                            })
-                          }
-                          className="h-8 flex-1 min-w-[240px] text-xs"
-                        />
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={driveBusy}
-                          onClick={() => void handleDriveSignIn()}
-                        >
-                          {driveToken ? (
-                            <>
-                              <RefreshCw className="h-3.5 w-3.5" /> Refresh Drive List
-                            </>
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-medium text-foreground">
+                          Google OAuth 2.0 Client ID (Web Application)
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          <Input
+                            placeholder="xxxx.apps.googleusercontent.com"
+                            value={settings.googleDriveClientId ?? ''}
+                            onChange={(e) =>
+                              void onUpdateSettings({
+                                ...settings,
+                                googleDriveClientId: e.target.value,
+                              })
+                            }
+                            className="h-8 flex-1 min-w-[240px] text-xs"
+                          />
+                          {!driveToken ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={
+                                driveBusy ||
+                                !getEffectiveGoogleClientId(settings.googleDriveClientId)
+                              }
+                              onClick={() => void handleDriveSignIn()}
+                            >
+                              <Cloud className="h-3.5 w-3.5" />
+                              Sign in with Google
+                            </Button>
                           ) : (
-                            'Connect Google Drive'
+                            <div className="flex items-center gap-1.5">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={driveBusy}
+                                onClick={() => void handleDriveSignIn()}
+                              >
+                                <RefreshCw className="h-3.5 w-3.5" /> Refresh
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={driveBusy}
+                                onClick={handleDriveSignOut}
+                              >
+                                Disconnect
+                              </Button>
+                            </div>
                           )}
-                        </Button>
+                        </div>
+                        {!getEffectiveGoogleClientId(settings.googleDriveClientId) && (
+                          <p className="text-[11px] text-muted-foreground">
+                            In Google Cloud Console → Credentials → Create OAuth Client ID
+                            (Web application), add{' '}
+                            <code>{window.location.origin}</code> under Authorized
+                            JavaScript origins, then paste the Client ID above.
+                          </p>
+                        )}
                       </div>
+
+                      {driveProfile && (
+                        <div className="flex items-center gap-2 rounded border bg-background px-2.5 py-2">
+                          {driveProfile.picture && (
+                            <img
+                              src={driveProfile.picture}
+                              alt=""
+                              className="h-6 w-6 rounded-full"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <div className="font-medium truncate">
+                              {driveProfile.name || driveProfile.email}
+                            </div>
+                            <div className="text-[11px] text-muted-foreground truncate">
+                              {driveProfile.email} · Google Drive connected
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     {driveToken && (

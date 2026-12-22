@@ -1047,9 +1047,10 @@ export function App() {
                 setSavedSearches((prev) => prev.filter((s) => s.id !== id));
               }}
               onOpenRecycleBin={() => setRecycleBinOpen(true)}
-              onOpenSettings={(tab) => {
+              onOpenSettings={(tab, dataView) => {
                 setExportPreselectIds(null);
                 setSettingsInitialTab((tab as SettingsTab) || 'general');
+                if (dataView) setSettingsDataView(dataView);
                 setSettingsOpen(true);
               }}
               onLockWorkspace={lockWorkspace}
@@ -1124,9 +1125,10 @@ export function App() {
                 setSavedSearches((prev) => prev.filter((s) => s.id !== id));
               }}
               onOpenRecycleBin={() => setRecycleBinOpen(true)}
-              onOpenSettings={(tab) => {
+              onOpenSettings={(tab, dataView) => {
                 setExportPreselectIds(null);
                 setSettingsInitialTab((tab as SettingsTab) || 'general');
+                if (dataView) setSettingsDataView(dataView);
                 setSettingsOpen(true);
               }}
               onLockWorkspace={lockWorkspace}

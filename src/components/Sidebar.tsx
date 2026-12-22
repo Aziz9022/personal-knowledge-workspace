@@ -7,6 +7,7 @@ import {
   Calendar,
   ChevronDown,
   ChevronRight,
+  Cloud,
   Download,
   FilePlus,
   FileText,
@@ -60,7 +61,7 @@ interface SidebarProps {
   onCreateNote: (sectionId: string, subsectionId: string | null) => void;
   onDeleteSavedSearch: (id: string) => void;
   onOpenRecycleBin: () => void;
-  onOpenSettings: (tab?: string) => void;
+  onOpenSettings: (tab?: string, dataView?: 'export' | 'import' | 'drive') => void;
   onLockWorkspace: () => void;
   mobileCloseDrawer?: () => void;
 }
@@ -740,6 +741,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {deletedCount}
             </span>
           )}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            onOpenSettings('data', 'drive');
+            mobileCloseDrawer?.();
+          }}
+          className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 hover:bg-accent/60"
+        >
+          <Cloud className="h-3.5 w-3.5 text-muted-foreground" />
+          Google Drive
         </button>
         <button
           type="button"

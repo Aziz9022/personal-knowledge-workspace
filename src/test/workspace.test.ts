@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import { WorkspaceStore } from '@/lib/db';
 import { WorkspaceSearchIndex } from '@/lib/search';
 import { checkStorageQuotaStatus } from '@/lib/media';
+import { getEffectiveGoogleClientId } from '@/lib/gdrive';
 import {
   buildMarkdownZipBlob,
   createEncryptedBackupEnvelope,
@@ -583,5 +584,12 @@ describe('Personal Knowledge Workspace — Core Acceptance Suite', () => {
     const zip = await JSZip.loadAsync(zipBlob);
     const md = await zip.file('Notes/Index Note.md')?.async('string');
     expect(md).toContain('[Renamed Topic Title](../Notes/Renamed%20Topic%20Title.md)');
+  });
+
+  it('resolves Google OAuth Client ID from settings before env fallback', () => {
+    expect(getEffectiveGoogleClientId(' custom-id.apps.googleusercontent.com ')).toBe(
+      'custom-id.apps.googleusercontent.com',
+    );
+    expect(getEffectiveGoogleClientId('')).toBe('');
   });
 });
