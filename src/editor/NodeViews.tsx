@@ -58,7 +58,11 @@ export const CodeBlockView: React.FC<NodeViewProps> = ({
           aria-label="Code language"
         >
           {CODE_LANGUAGES.map((lang) => (
-            <option key={lang.value} value={lang.value} className="bg-popover text-popover-foreground">
+            <option
+              key={lang.value}
+              value={lang.value}
+              className="bg-popover text-popover-foreground"
+            >
               {lang.label}
             </option>
           ))}
@@ -68,7 +72,11 @@ export const CodeBlockView: React.FC<NodeViewProps> = ({
           onClick={handleCopy}
           className="inline-flex items-center gap-1 rounded px-2 py-0.5 hover:bg-accent hover:text-accent-foreground"
         >
-          {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+          {copied ? (
+            <Check className="h-3.5 w-3.5 text-emerald-500" />
+          ) : (
+            <Copy className="h-3.5 w-3.5" />
+          )}
           <span>{copied ? 'Copied' : 'Copy'}</span>
         </button>
       </div>
@@ -79,13 +87,32 @@ export const CodeBlockView: React.FC<NodeViewProps> = ({
   );
 };
 
-const MATH_SNIPPETS = [
-  { label: 'Frac', tex: '\\frac{a}{b}' },
-  { label: 'Int', tex: '\\int_{a}^{b} f(x)\\,dx' },
-  { label: 'Sum', tex: '\\sum_{i=1}^{n} x_i' },
-  { label: 'Deriv', tex: '\\frac{d}{dx}' },
-  { label: 'Matrix', tex: '\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}' },
-  { label: 'Prob', tex: '\\mathbb{P}(A \\mid B)' },
+type SimpleFormulaKind =
+  | 'plain'
+  | 'fraction'
+  | 'integral'
+  | 'sum'
+  | 'derivative'
+  | 'sqrt'
+  | 'matrix';
+
+const MATH_SYMBOLS = [
+  { display: '±', tex: '\\pm ' },
+  { display: '×', tex: '\\times ' },
+  { display: '≤', tex: '\\le ' },
+  { display: '≥', tex: '\\ge ' },
+  { display: '≠', tex: '\\neq ' },
+  { display: '≈', tex: '\\approx ' },
+  { display: '∞', tex: '\\infty' },
+  { display: 'π', tex: '\\pi' },
+  { display: 'θ', tex: '\\theta' },
+  { display: 'μ', tex: '\\mu' },
+  { display: 'σ', tex: '\\sigma' },
+  { display: 'λ', tex: '\\lambda' },
+  { display: 'α', tex: '\\alpha' },
+  { display: 'β', tex: '\\beta' },
+  { display: '→', tex: '\\to ' },
+  { display: '∈', tex: '\\in ' },
 ];
 
 export const MathInlineView: React.FC<NodeViewProps> = ({
@@ -95,6 +122,10 @@ export const MathInlineView: React.FC<NodeViewProps> = ({
 }) => {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(node.attrs.latex || ''));
+  const [mode, setMode] = useState<'simple' | 'code'>('simple');
+  const [fracNum, setFracNum] = useState('a');
+  const [fracDen, setFracDen] = useState('b');
+  const [showFracHelper, setShowFracHelper] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -105,10 +136,13 @@ export const MathInlineView: React.FC<NodeViewProps> = ({
     if (editing) inputRef.current?.focus();
   }, [editing]);
 
-  const html = katex.renderToString(String(node.attrs.latex || ''), {
-    throwOnError: false,
-    displayMode: false,
-  });
+  const html = katex.renderToString(
+    editing ? draft : String(node.attrs.latex || ''),
+    {
+      throwOnError: false,
+      displayMode: false,
+    },
+  );
 
   const commit = () => {
     updateAttributes({ latex: draft.trim() || 'x' });
@@ -121,14 +155,42 @@ export const MathInlineView: React.FC<NodeViewProps> = ({
         contentEditable={false}
         onClick={() => setEditing(true)}
         className={`math-node-inline ${selected ? 'ring-1 ring-primary' : ''}`}
-        title="Click to edit inline math"
+        title="Click to edit inline formula"
         dangerouslySetInnerHTML={{ __html: html }}
       />
       {editing && (
         <span
           contentEditable={false}
-          className="absolute left-0 top-full z-30 mt-1 flex w-72 flex-col gap-2 rounded-md border bg-popover p-2.5 text-popover-foreground shadow-lg no-print"
+          className="absolute left-0 top-full z-30 mt-1 flex w-80 flex-col gap-2 rounded-md border bg-popover p-2.5 text-popover-foreground shadow-lg no-print"
         >
+          <span className="flex items-center justify-between text-[11px]">
+            <span className="font-medium text-foreground">Edit Inline Formula</span>
+            <span className="flex rounded bg-muted p-0.5">
+              <button
+                type="button"
+                onClick={() => setMode('simple')}
+                className={`rounded px-1.5 py-0.5 ${
+                  mode === 'simple'
+                    ? 'bg-background shadow-sm font-medium'
+                    : 'text-muted-foreground'
+                }`}
+              >
+                Simple
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('code')}
+                className={`rounded px-1.5 py-0.5 ${
+                  mode === 'code'
+                    ? 'bg-background shadow-sm font-medium'
+                    : 'text-muted-foreground'
+                }`}
+              >
+                LaTeX
+              </button>
+            </span>
+          </span>
+
           <input
             ref={inputRef}
             value={draft}
@@ -141,28 +203,87 @@ export const MathInlineView: React.FC<NodeViewProps> = ({
                 setEditing(false);
               }
             }}
-            placeholder="LaTeX expression..."
-            className="w-full rounded border bg-background px-2 py-1 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+            placeholder={
+              mode === 'simple'
+                ? 'Type formula (e.g. x^2 + y^2 = r^2)'
+                : 'LaTeX expression...'
+            }
+            className={`w-full rounded border bg-background px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-ring ${
+              mode === 'code' ? 'font-mono' : ''
+            }`}
           />
-          <div className="flex flex-wrap gap-1">
-            {MATH_SNIPPETS.slice(0, 4).map((s) => (
-              <button
-                key={s.label}
-                type="button"
-                onClick={() => setDraft((prev) => prev + s.tex)}
-                className="rounded border px-1.5 py-0.5 text-[11px] hover:bg-accent"
-              >
-                {s.label}
-              </button>
-            ))}
+
+          {mode === 'simple' && (
+            <span className="space-y-1.5">
+              <span className="flex flex-wrap gap-1">
+                {MATH_SYMBOLS.slice(0, 10).map((sym) => (
+                  <button
+                    key={sym.display}
+                    type="button"
+                    onClick={() => setDraft((prev) => prev + sym.tex)}
+                    className="rounded border px-1.5 py-0.5 text-xs hover:bg-accent"
+                  >
+                    {sym.display}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setShowFracHelper((v) => !v)}
+                  className="rounded border px-1.5 py-0.5 text-[11px] hover:bg-accent"
+                >
+                  a/b Fraction
+                </button>
+              </span>
+
+              {showFracHelper && (
+                <span className="flex items-center gap-1 rounded border bg-muted/40 p-1.5 text-xs">
+                  <input
+                    value={fracNum}
+                    onChange={(e) => setFracNum(e.target.value)}
+                    placeholder="top"
+                    className="w-16 rounded border bg-background px-1.5 py-0.5 text-xs"
+                  />
+                  <span>/</span>
+                  <input
+                    value={fracDen}
+                    onChange={(e) => setFracDen(e.target.value)}
+                    placeholder="bottom"
+                    className="w-16 rounded border bg-background px-1.5 py-0.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraft(
+                        (prev) =>
+                          `${prev ? prev + ' ' : ''}\\frac{${fracNum || 'a'}}{${fracDen || 'b'}}`,
+                      );
+                      setShowFracHelper(false);
+                    }}
+                    className="ml-auto rounded bg-secondary px-2 py-0.5 text-[11px] font-medium hover:bg-secondary/80"
+                  >
+                    Insert
+                  </button>
+                </span>
+              )}
+            </span>
+          )}
+
+          <span className="flex items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => setEditing(false)}
+              className="rounded border px-2 py-0.5 text-[11px] hover:bg-accent"
+            >
+              Cancel
+            </button>
             <button
               type="button"
               onClick={commit}
-              className="ml-auto rounded bg-primary px-2 py-0.5 text-[11px] text-primary-foreground"
+              className="rounded bg-primary px-2.5 py-0.5 text-[11px] text-primary-foreground"
             >
               Done
             </button>
-          </div>
+          </span>
         </span>
       )}
     </NodeViewWrapper>
@@ -176,6 +297,15 @@ export const MathBlockView: React.FC<NodeViewProps> = ({
 }) => {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(node.attrs.latex || ''));
+  const [mode, setMode] = useState<'simple' | 'code'>('simple');
+  const [kind, setKind] = useState<SimpleFormulaKind>('plain');
+
+  const [lhs, setLhs] = useState('');
+  const [valA, setValA] = useState('a');
+  const [valB, setValB] = useState('b');
+  const [valC, setValC] = useState('f(x)');
+  const [valD, setValD] = useState('x');
+
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -183,8 +313,97 @@ export const MathBlockView: React.FC<NodeViewProps> = ({
   }, [node.attrs.latex]);
 
   useEffect(() => {
-    if (editing) textareaRef.current?.focus();
-  }, [editing]);
+    if (editing && mode === 'code') textareaRef.current?.focus();
+  }, [editing, mode]);
+
+  const assembleSimpleLatex = (
+    nextKind: SimpleFormulaKind,
+    nextLhs: string,
+    a: string,
+    b: string,
+    c: string,
+    d: string,
+  ): string => {
+    const prefix = nextLhs.trim() ? `${nextLhs.trim()} = ` : '';
+    switch (nextKind) {
+      case 'fraction':
+        return `${prefix}\\frac{${a || '1'}}{${b || '2'}}`;
+      case 'integral':
+        return `${prefix}\\int_{${a || '0'}}^{${b || '1'}} ${c || 'f(x)'}\\,d${d || 'x'}`;
+      case 'sum':
+        return `${prefix}\\sum_{${a || 'i=1'}}^{${b || 'n'}} ${c || 'x_i'}`;
+      case 'derivative':
+        return `${prefix}\\frac{d}{d${d || 'x'}} \\left(${c || 'f(x)'}\\right)`;
+      case 'sqrt':
+        return `${prefix}\\sqrt{${c || 'x'}}`;
+      case 'matrix':
+        return `${prefix}\\begin{pmatrix} ${a || 'a'} & ${b || 'b'} \\\\ ${c || 'c'} & ${d || 'd'} \\end{pmatrix}`;
+      case 'plain':
+      default:
+        return draft;
+    }
+  };
+
+  const applyKindPreset = (nextKind: SimpleFormulaKind) => {
+    setKind(nextKind);
+    if (nextKind === 'plain') return;
+    let nextLhs = lhs;
+    let a = valA;
+    let b = valB;
+    let c = valC;
+    let d = valD;
+    if (nextKind === 'fraction') {
+      nextLhs = '';
+      a = 'a';
+      b = 'b';
+    } else if (nextKind === 'integral') {
+      nextLhs = 'I';
+      a = 'a';
+      b = 'b';
+      c = 'f(x)';
+      d = 'x';
+    } else if (nextKind === 'sum') {
+      nextLhs = 'S';
+      a = 'i=1';
+      b = 'n';
+      c = 'x_i';
+    } else if (nextKind === 'derivative') {
+      nextLhs = "f'(x)";
+      c = 'f(x)';
+      d = 'x';
+    } else if (nextKind === 'sqrt') {
+      nextLhs = 'y';
+      c = 'x^2 + 1';
+    } else if (nextKind === 'matrix') {
+      nextLhs = 'A';
+      a = '1';
+      b = '0';
+      c = '0';
+      d = '1';
+    }
+    setLhs(nextLhs);
+    setValA(a);
+    setValB(b);
+    setValC(c);
+    setValD(d);
+    setDraft(assembleSimpleLatex(nextKind, nextLhs, a, b, c, d));
+  };
+
+  const updateStructured = (
+    patch: Partial<{ lhs: string; a: string; b: string; c: string; d: string }>,
+  ) => {
+    const nextLhs = patch.lhs ?? lhs;
+    const a = patch.a ?? valA;
+    const b = patch.b ?? valB;
+    const c = patch.c ?? valC;
+    const d = patch.d ?? valD;
+    if (patch.lhs !== undefined) setLhs(nextLhs);
+    if (patch.a !== undefined) setValA(a);
+    if (patch.b !== undefined) setValB(b);
+    if (patch.c !== undefined) setValC(c);
+    if (patch.d !== undefined) setValD(d);
+    setDraft(assembleSimpleLatex(kind, nextLhs, a, b, c, d));
+  };
 
   const html = katex.renderToString(
     editing ? draft : String(node.attrs.latex || ''),
@@ -205,56 +424,209 @@ export const MathBlockView: React.FC<NodeViewProps> = ({
         contentEditable={false}
         onClick={() => !editing && setEditing(true)}
         className={`math-node-block ${selected ? 'ring-1 ring-primary' : ''}`}
+        title="Click to edit equation"
         dangerouslySetInnerHTML={{ __html: html }}
       />
       {editing && (
         <div
           contentEditable={false}
-          className="mt-1 rounded-md border bg-popover p-3 text-popover-foreground shadow-sm no-print"
+          className="mt-1 rounded-md border bg-popover p-3 text-popover-foreground shadow-sm no-print space-y-3"
         >
-          <textarea
-            ref={textareaRef}
-            rows={3}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                e.preventDefault();
-                commit();
-              } else if (e.key === 'Escape') {
-                setEditing(false);
-              }
-            }}
-            className="w-full rounded border bg-background p-2 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-ring"
-            placeholder="Enter block LaTeX equation..."
-          />
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {MATH_SNIPPETS.map((s) => (
-              <button
-                key={s.label}
-                type="button"
-                onClick={() => setDraft((prev) => (prev ? `${prev} ${s.tex}` : s.tex))}
-                className="rounded border px-2 py-0.5 text-xs hover:bg-accent"
-              >
-                {s.label}
-              </button>
-            ))}
-            <div className="ml-auto flex gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold">Formula Editor</span>
+            <div className="flex rounded-md bg-muted p-0.5 text-xs">
               <button
                 type="button"
-                onClick={() => setEditing(false)}
-                className="rounded border px-2.5 py-1 text-xs hover:bg-accent"
+                onClick={() => setMode('simple')}
+                className={`rounded px-2.5 py-1 ${
+                  mode === 'simple'
+                    ? 'bg-background text-foreground shadow-sm font-medium'
+                    : 'text-muted-foreground'
+                }`}
               >
-                Cancel
+                Simple Mode
               </button>
               <button
                 type="button"
-                onClick={commit}
-                className="rounded bg-primary px-2.5 py-1 text-xs text-primary-foreground"
+                onClick={() => setMode('code')}
+                className={`rounded px-2.5 py-1 ${
+                  mode === 'code'
+                    ? 'bg-background text-foreground shadow-sm font-medium'
+                    : 'text-muted-foreground'
+                }`}
               >
-                Apply (Ctrl+Enter)
+                LaTeX Code
               </button>
             </div>
+          </div>
+
+          {mode === 'simple' ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    ['plain', 'Free Expression'],
+                    ['fraction', 'Fraction (a/b)'],
+                    ['integral', 'Integral (∫)'],
+                    ['sum', 'Summation (∑)'],
+                    ['derivative', 'Derivative (d/dx)'],
+                    ['sqrt', 'Square Root (√)'],
+                    ['matrix', '2×2 Matrix'],
+                  ] as Array<[SimpleFormulaKind, string]>
+                ).map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => applyKindPreset(k)}
+                    className={`rounded border px-2 py-1 text-xs transition-colors ${
+                      kind === k
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-background hover:bg-accent'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {kind === 'plain' ? (
+                <div className="space-y-2">
+                  <input
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    placeholder="Type values or formula (e.g. E = mc^2 or P(A|B) = 0.75)"
+                    className="w-full rounded border bg-background px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                  <div className="flex flex-wrap gap-1">
+                    {MATH_SYMBOLS.map((sym) => (
+                      <button
+                        key={sym.display}
+                        type="button"
+                        onClick={() => setDraft((prev) => prev + sym.tex)}
+                        className="rounded border px-2 py-0.5 text-xs hover:bg-accent"
+                      >
+                        {sym.display}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 text-xs">
+                  <label className="space-y-1">
+                    <span className="text-[11px] text-muted-foreground">
+                      Left side (optional, e.g. y or E[X])
+                    </span>
+                    <input
+                      value={lhs}
+                      onChange={(e) => updateStructured({ lhs: e.target.value })}
+                      className="w-full rounded border bg-background px-2 py-1 text-xs"
+                    />
+                  </label>
+
+                  {(kind === 'fraction' ||
+                    kind === 'integral' ||
+                    kind === 'sum' ||
+                    kind === 'matrix') && (
+                    <label className="space-y-1">
+                      <span className="text-[11px] text-muted-foreground">
+                        {kind === 'fraction'
+                          ? 'Top (Numerator)'
+                          : kind === 'matrix'
+                            ? 'Top-Left'
+                            : 'Lower Limit'}
+                      </span>
+                      <input
+                        value={valA}
+                        onChange={(e) => updateStructured({ a: e.target.value })}
+                        className="w-full rounded border bg-background px-2 py-1 text-xs"
+                      />
+                    </label>
+                  )}
+
+                  {(kind === 'fraction' ||
+                    kind === 'integral' ||
+                    kind === 'sum' ||
+                    kind === 'matrix') && (
+                    <label className="space-y-1">
+                      <span className="text-[11px] text-muted-foreground">
+                        {kind === 'fraction'
+                          ? 'Bottom (Denominator)'
+                          : kind === 'matrix'
+                            ? 'Top-Right'
+                            : 'Upper Limit'}
+                      </span>
+                      <input
+                        value={valB}
+                        onChange={(e) => updateStructured({ b: e.target.value })}
+                        className="w-full rounded border bg-background px-2 py-1 text-xs"
+                      />
+                    </label>
+                  )}
+
+                  {kind !== 'fraction' && (
+                    <label className="space-y-1">
+                      <span className="text-[11px] text-muted-foreground">
+                        {kind === 'matrix' ? 'Bottom-Left' : 'Expression'}
+                      </span>
+                      <input
+                        value={valC}
+                        onChange={(e) => updateStructured({ c: e.target.value })}
+                        className="w-full rounded border bg-background px-2 py-1 text-xs"
+                      />
+                    </label>
+                  )}
+
+                  {(kind === 'integral' ||
+                    kind === 'derivative' ||
+                    kind === 'matrix') && (
+                    <label className="space-y-1">
+                      <span className="text-[11px] text-muted-foreground">
+                        {kind === 'matrix' ? 'Bottom-Right' : 'Variable (e.g. x)'}
+                      </span>
+                      <input
+                        value={valD}
+                        onChange={(e) => updateStructured({ d: e.target.value })}
+                        className="w-full rounded border bg-background px-2 py-1 text-xs"
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : (
+            <textarea
+              ref={textareaRef}
+              rows={3}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault();
+                  commit();
+                } else if (e.key === 'Escape') {
+                  setEditing(false);
+                }
+              }}
+              className="w-full rounded border bg-background p-2 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+              placeholder="Enter block LaTeX equation..."
+            />
+          )}
+
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setEditing(false)}
+              className="rounded border px-2.5 py-1 text-xs hover:bg-accent"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={commit}
+              className="rounded bg-primary px-3 py-1 text-xs text-primary-foreground"
+            >
+              Save Formula
+            </button>
           </div>
         </div>
       )}

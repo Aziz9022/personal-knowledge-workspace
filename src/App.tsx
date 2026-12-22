@@ -30,6 +30,7 @@ import type {
   WorkspaceSettings,
 } from '@/types/workspace';
 import { getDefaultSettings, workspaceStore } from '@/lib/db';
+import { getBuiltInTemplates } from '@/lib/templates';
 import { WorkspaceSearchIndex } from '@/lib/search';
 import { TabSyncBroadcaster } from '@/lib/broadcast';
 import {
@@ -245,13 +246,17 @@ export function App() {
       loadedSettings.recycleBinRetentionDays,
     );
 
+    // Merge latest built-in templates with user's custom templates
+    const customTemplates = tpls.filter((t) => !t.isBuiltIn);
+    const mergedTemplates = [...getBuiltInTemplates(), ...customTemplates];
+
     setSettings(loadedSettings);
     setLastBackupAt(meta?.lastBackupAt ?? null);
     setSections(secs);
     setSubsections(subs);
     setNotes(allNotes);
     setSavedSearches(searches);
-    setTemplates(tpls);
+    setTemplates(mergedTemplates);
 
     await searchIndexRef.current.buildIndexChunked(allNotes, secs, subs);
 

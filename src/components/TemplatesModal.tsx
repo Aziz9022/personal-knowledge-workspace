@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { FilePlus, Plus, Trash2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { FilePlus, Plus, Search, Trash2 } from 'lucide-react';
 import type { Note, NoteTemplate, Section, Subsection } from '@/types/workspace';
 import {
   Dialog,
@@ -44,6 +44,8 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
   const [sectionId, setSectionId] = useState(activeSections[0]?.id ?? '');
   const [subsectionId, setSubsectionId] = useState('');
   const [customTitle, setCustomTitle] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('All');
   const [saveMode, setSaveMode] = useState(false);
   const [tplName, setTplName] = useState('');
   const [tplDesc, setTplDesc] = useState('');
@@ -57,6 +59,29 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
   const subsForSec = subsections.filter(
     (s) => s.deletedAt === null && s.sectionId === resolvedSectionId,
   );
+
+  const categories = useMemo(() => {
+    const set = new Set<string>(['All']);
+    for (const tpl of templates) {
+      set.add(tpl.category || 'Custom');
+    }
+    return Array.from(set);
+  }, [templates]);
+
+  const filteredTemplates = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return templates.filter((tpl) => {
+      if (selectedCategory !== 'All' && tpl.category !== selectedCategory) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        tpl.name.toLowerCase().includes(q) ||
+        tpl.description.toLowerCase().includes(q) ||
+        tpl.category.toLowerCase().includes(q)
+      );
+    });
+  }, [templates, selectedCategory, searchQuery]);
 
   const handleSaveTemplate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,9 +98,9 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Academic & Custom Note Templates</DialogTitle>
+          <DialogTitle>Academic & Custom Note Templates ({templates.length})</DialogTitle>
           <DialogDescription>
             Create structured notes from reusable templates or save your current note as a template.
           </DialogDescription>
@@ -136,6 +161,35 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
           )}
         </div>
 
+        {/* Search & Category Filter */}
+        <div className="space-y-2">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter templates by name or topic…"
+              className="h-8 pl-8 text-xs"
+            />
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                  selectedCategory === cat
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-background text-muted-foreground hover:bg-accent hover:text-foreground'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {saveMode && activeNote && (
           <form
             onSubmit={handleSaveTemplate}
@@ -176,8 +230,8 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
           </form>
         )}
 
-        <div className="grid gap-2.5 max-h-[55vh] overflow-y-auto sm:grid-cols-2">
-          {templates.map((tpl) => (
+        <div className="grid gap-2.5 max-h-[48vh] overflow-y-auto sm:grid-cols-2">
+          {filteredTemplates.map((tpl) => (
             <div
               key={tpl.id}
               className="flex flex-col justify-between rounded-md border bg-card p-3 space-y-2"
@@ -185,7 +239,7 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div className="font-medium text-sm">{tpl.name}</div>
-                  <Badge variant="secondary" className="text-[10px]">
+                  <Badge variant="secondary" className="text-[10px] shrink-0">
                     {tpl.category}
                   </Badge>
                 </div>
@@ -226,6 +280,11 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
               </div>
             </div>
           ))}
+          {filteredTemplates.length === 0 && (
+            <div className="col-span-full py-8 text-center text-xs text-muted-foreground">
+              No templates match your filter.
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>
