@@ -228,8 +228,35 @@ export function App() {
     );
   }
 
+  const updateToast = needRefresh ? (
+    <div className="no-print fixed bottom-4 right-4 z-50 flex items-center gap-3 rounded-lg border bg-card px-4 py-3 text-xs shadow-lg">
+      <span>New version available — Reload to update safely.</span>
+      <Button
+        type="button"
+        size="sm"
+        className="h-7 text-xs"
+        onClick={() => void updateServiceWorker(true)}
+      >
+        Reload
+      </Button>
+      <button
+        type="button"
+        onClick={() => setNeedRefresh(false)}
+        className="text-muted-foreground hover:text-foreground"
+        aria-label="Dismiss update"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  ) : null;
+
   if (!isUnlocked) {
-    return <LockScreen isInitialized={isInitialized} onUnlocked={store.handleUnlocked} />;
+    return (
+      <>
+        <LockScreen isInitialized={isInitialized} onUnlocked={store.handleUnlocked} />
+        {updateToast}
+      </>
+    );
   }
 
   const activeSection = activeNote ? (sectionById.get(activeNote.sectionId) ?? null) : null;
@@ -490,27 +517,7 @@ export function App() {
         </div>
       </div>
 
-      {needRefresh && (
-        <div className="no-print fixed bottom-4 right-4 z-50 flex items-center gap-3 rounded-lg border bg-card px-4 py-3 text-xs shadow-lg">
-          <span>New version available — Reload to update safely.</span>
-          <Button
-            type="button"
-            size="sm"
-            className="h-7 text-xs"
-            onClick={() => void updateServiceWorker(true)}
-          >
-            Reload
-          </Button>
-          <button
-            type="button"
-            onClick={() => setNeedRefresh(false)}
-            className="text-muted-foreground hover:text-foreground"
-            aria-label="Dismiss update"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
+      {updateToast}
 
       <GlobalSearchModal
         open={searchOpen}
