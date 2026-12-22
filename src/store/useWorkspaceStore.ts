@@ -18,6 +18,7 @@ import { getDefaultSettings, workspaceStore } from '@/lib/db';
 import { getBuiltInTemplates } from '@/lib/templates';
 import { WorkspaceSearchIndex } from '@/lib/search';
 import { TabSyncBroadcaster } from '@/lib/broadcast';
+import type { DriveBackupFileSummary, GoogleUserProfile } from '@/lib/gdrive';
 import {
   buildMarkdownZipBlob,
   filterPayloadBySelection,
@@ -89,6 +90,11 @@ export interface WorkspaceStoreState {
   deferredInstallPrompt: BeforeInstallPromptEvent | null;
   isPwaInstalled: boolean;
 
+  // Google Drive session state (in-memory only, cleared on lock)
+  driveToken: string | null;
+  driveProfile: GoogleUserProfile | null;
+  driveFiles: DriveBackupFileSummary[];
+
   // Actions
   checkBoot: () => Promise<void>;
   handleUnlocked: () => Promise<void>;
@@ -101,6 +107,14 @@ export interface WorkspaceStoreState {
   setDeferredInstallPrompt: (ev: BeforeInstallPromptEvent | null) => void;
   setIsPwaInstalled: (installed: boolean) => void;
   installPwa: () => Promise<boolean>;
+
+  setDriveSession: (
+    token: string | null,
+    profile: GoogleUserProfile | null,
+    files: DriveBackupFileSummary[],
+  ) => void;
+  addDriveFile: (file: DriveBackupFileSummary) => void;
+  clearDriveSession: () => void;
 
   selectNote: (noteId: string) => void;
   closeTab: (noteId: string) => void;
@@ -254,6 +268,10 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
       ? window.matchMedia('(display-mode: standalone)').matches
       : false,
 
+  driveToken: null,
+  driveProfile: null,
+  driveFiles: [],
+
   checkBoot: async () => {
     const init = await workspaceStore.isWorkspaceInitialized();
     set({ isInitialized: init, booting: false });
@@ -299,6 +317,9 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
       templatesOpen: false,
       recycleBinOpen: false,
       mobileDrawerOpen: false,
+      driveToken: null,
+      driveProfile: null,
+      driveFiles: [],
     });
   },
 
@@ -424,6 +445,13 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     }
     return false;
   },
+
+  setDriveSession: (driveToken, driveProfile, driveFiles) =>
+    set({ driveToken, driveProfile, driveFiles }),
+  addDriveFile: (file) =>
+    set((state) => ({ driveFiles: [file, ...state.driveFiles] })),
+  clearDriveSession: () =>
+    set({ driveToken: null, driveProfile: null, driveFiles: [] }),
 
   selectNote: (noteId) => {
     set((state) => ({

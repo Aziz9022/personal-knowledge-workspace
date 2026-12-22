@@ -11,6 +11,7 @@ export interface DriveBackupFileSummary {
   modifiedTime: string;
   size?: string;
   appProperties?: {
+    app?: string;
     deviceId?: string;
     noteCount?: string;
     createdAt?: string;
@@ -197,10 +198,8 @@ export async function uploadBackupToGoogleDrive(
 export async function listDriveBackups(
   accessToken: string,
 ): Promise<DriveBackupFileSummary[]> {
-  const q = encodeURIComponent(
-    "trashed = false and name contains '.knowledgebackup'",
-  );
-  const url = `https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&pageSize=20&fields=files(id,name,modifiedTime,size,appProperties)`;
+  const q = encodeURIComponent('trashed = false');
+  const url = `https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&pageSize=50&fields=files(id,name,modifiedTime,size,appProperties)`;
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
@@ -209,7 +208,11 @@ export async function listDriveBackups(
     throw new Error(`Failed to list Google Drive backups (${response.status}): ${errText}`);
   }
   const data = (await response.json()) as { files?: DriveBackupFileSummary[] };
-  return data.files ?? [];
+  return (data.files ?? []).filter(
+    (f) =>
+      f.name.toLowerCase().includes('.knowledgebackup') ||
+      f.appProperties?.app === 'personal-knowledge-workspace',
+  );
 }
 
 export async function downloadDriveBackup(

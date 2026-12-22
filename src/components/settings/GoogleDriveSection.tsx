@@ -3,6 +3,7 @@ import { Cloud, Download, RefreshCw, Upload } from 'lucide-react';
 import type { WorkspaceSettings } from '@/types/workspace';
 import { createEncryptedBackupEnvelope } from '@/lib/backup';
 import { workspaceStore } from '@/lib/db';
+import { useWorkspaceStore } from '@/store/useWorkspaceStore';
 import {
   downloadDriveBackup,
   fetchGoogleUserProfile,
@@ -13,7 +14,6 @@ import {
   revokeGoogleAccessToken,
   uploadBackupToGoogleDrive,
   type DriveBackupFileSummary,
-  type GoogleUserProfile,
 } from '@/lib/gdrive';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,9 +32,13 @@ export const GoogleDriveSection: React.FC<GoogleDriveSectionProps> = ({
   onWorkspaceMutated,
   onDownloadedBackup,
 }) => {
-  const [driveToken, setDriveToken] = useState<string | null>(null);
-  const [driveProfile, setDriveProfile] = useState<GoogleUserProfile | null>(null);
-  const [driveFiles, setDriveFiles] = useState<DriveBackupFileSummary[]>([]);
+  const driveToken = useWorkspaceStore((s) => s.driveToken);
+  const driveProfile = useWorkspaceStore((s) => s.driveProfile);
+  const driveFiles = useWorkspaceStore((s) => s.driveFiles);
+  const setDriveSession = useWorkspaceStore((s) => s.setDriveSession);
+  const addDriveFile = useWorkspaceStore((s) => s.addDriveFile);
+  const clearDriveSession = useWorkspaceStore((s) => s.clearDriveSession);
+
   const [drivePwd, setDrivePwd] = useState('');
   const [driveStatus, setDriveStatus] = useState<string | null>(null);
   const [driveBusy, setDriveBusy] = useState(false);
@@ -48,15 +52,13 @@ export const GoogleDriveSection: React.FC<GoogleDriveSectionProps> = ({
         settings.googleDriveClientId ?? '',
         !driveToken,
       );
-      setDriveToken(token);
       const [profile, files] = await Promise.all([
         fetchGoogleUserProfile(token),
         listDriveBackups(token),
       ]);
-      setDriveProfile(profile);
-      setDriveFiles(files);
+      setDriveSession(token, profile, files);
       setDriveStatus(
-        `Connected${profile?.email ? ` as ${profile.email}` : ''} (${files.length} backup files found).`,
+        `Connected${profile?.email ? ` as ${profile.email}` : ''} (${files.length} backup file(s) found).`,
       );
     } catch (err) {
       setDriveStatus(err instanceof Error ? err.message : 'Google Drive auth failed.');
@@ -69,9 +71,7 @@ export const GoogleDriveSection: React.FC<GoogleDriveSectionProps> = ({
     if (driveToken) {
       revokeGoogleAccessToken(driveToken);
     }
-    setDriveToken(null);
-    setDriveProfile(null);
-    setDriveFiles([]);
+    clearDriveSession();
     setDriveStatus('Disconnected Google Drive session.');
   };
 
@@ -98,7 +98,7 @@ export const GoogleDriveSection: React.FC<GoogleDriveSectionProps> = ({
         },
       );
       await workspaceStore.updateLastBackupTimestamp();
-      setDriveFiles((prev) => [uploaded, ...prev]);
+      addDriveFile(uploaded);
       setDriveStatus(`Uploaded encrypted backup: ${uploaded.name}`);
       await onWorkspaceMutated();
     } catch (err) {
@@ -117,7 +117,7 @@ export const GoogleDriveSection: React.FC<GoogleDriveSectionProps> = ({
       onDownloadedBackup(
         raw,
         file.name,
-        `Downloaded ${file.name}. Enter its backup password in Import Data to verify & merge.`,
+        `Downloaded ${file.name} from Google Drive. Enter its backup password below to verify & import.`,
       );
     } catch (err) {
       setDriveStatus(err instanceof Error ? err.message : 'Download failed.');
@@ -262,7 +262,7 @@ export const GoogleDriveSection: React.FC<GoogleDriveSectionProps> = ({
             {driveFiles.map((f) => (
               <div
                 key={f.id}
-                className="flex items-center justify-between px-3 py-2 text-xs"
+                className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
               >
                 <div className="min-w-0">
                   <div className="truncate font-medium">{f.name}</div>
@@ -284,13 +284,18 @@ export const GoogleDriveSection: React.FC<GoogleDriveSectionProps> = ({
                   onClick={() => void handleDriveDownload(f)}
                 >
                   <Download className="h-3.5 w-3.5" />
-                  Download & Inspect
+                  Import Backup
                 </Button>
               </div>
             ))}
             {driveFiles.length === 0 && (
-              <div className="p-4 text-center text-xs text-muted-foreground">
-                No <code>.knowledgebackup</code> files uploaded by this app yet.
+              <div className="p-4 text-center text-xs text-muted-foreground space-y-1">
+                <div>No <code>.knowledgebackup</code> files uploaded by this app yet.</div>
+                <div className="text-[11px]">
+                  Note: <code>drive.file</code> only lists backups uploaded directly via
+                  this app. To import a file saved to Drive manually, download it and use{' '}
+                  <strong>Import Data → Select .knowledgebackup</strong>.
+                </div>
               </div>
             )}
           </div>

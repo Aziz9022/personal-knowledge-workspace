@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Upload } from 'lucide-react';
+import { CheckCircle2, Cloud, Download, RefreshCw, Upload } from 'lucide-react';
 import type {
   ConflictDecision,
   ImportNoteConflict,
   Note,
   Section,
   WorkspacePayload,
+  WorkspaceSettings,
 } from '@/types/workspace';
 import {
   detectImportConflicts,
@@ -15,12 +16,22 @@ import {
   type BackupInspectionResult,
   type ImportSummary,
 } from '@/lib/backup';
+import {
+  downloadDriveBackup,
+  fetchGoogleUserProfile,
+  getEffectiveGoogleClientId,
+  listDriveBackups,
+  requestGoogleAccessToken,
+  type DriveBackupFileSummary,
+} from '@/lib/gdrive';
 import { workspaceStore } from '@/lib/db';
+import { useWorkspaceStore } from '@/store/useWorkspaceStore';
 import { SelectionTree } from '@/components/SelectionTree';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 interface ImportDataSectionProps {
+  settings: WorkspaceSettings;
   activeSections: Section[];
   notes: Note[];
   pendingBackupRaw: string | null;
@@ -31,6 +42,7 @@ interface ImportDataSectionProps {
 }
 
 export const ImportDataSection: React.FC<ImportDataSectionProps> = ({
+  settings,
   activeSections,
   notes,
   pendingBackupRaw,
@@ -39,6 +51,10 @@ export const ImportDataSection: React.FC<ImportDataSectionProps> = ({
   onRefreshStats,
   onWorkspaceMutated,
 }) => {
+  const driveToken = useWorkspaceStore((s) => s.driveToken);
+  const driveFiles = useWorkspaceStore((s) => s.driveFiles);
+  const setDriveSession = useWorkspaceStore((s) => s.setDriveSession);
+
   const importBackupInputRef = useRef<HTMLInputElement>(null);
   const importMdInputRef = useRef<HTMLInputElement>(null);
   const [importBackupPwd, setImportBackupPwd] = useState('');
@@ -57,6 +73,8 @@ export const ImportDataSection: React.FC<ImportDataSectionProps> = ({
     activeSections[0]?.id ?? '',
   );
   const [confirmFullRestore, setConfirmFullRestore] = useState(false);
+  const [showDrivePicker, setShowDrivePicker] = useState(false);
+  const [driveBusy, setDriveBusy] = useState(false);
 
   const activeImportPayload = inspectedBackup?.payload ?? inspectedMdPayload;
 
@@ -79,6 +97,48 @@ export const ImportDataSection: React.FC<ImportDataSectionProps> = ({
     });
     setIdenticalSkipCount(diff.identical.length);
   }, [importSelectedIds, activeImportPayload, notes]);
+
+  const handleConnectDriveForImport = async () => {
+    setImportError(null);
+    setDriveBusy(true);
+    try {
+      const token =
+        driveToken ??
+        (await requestGoogleAccessToken(settings.googleDriveClientId ?? '', true));
+      const [profile, files] = await Promise.all([
+        fetchGoogleUserProfile(token),
+        listDriveBackups(token),
+      ]);
+      setDriveSession(token, profile, files);
+      setShowDrivePicker(true);
+    } catch (err) {
+      setImportError(
+        err instanceof Error ? err.message : 'Google Drive connection failed.',
+      );
+    } finally {
+      setDriveBusy(false);
+    }
+  };
+
+  const handleLoadDriveFile = async (file: DriveBackupFileSummary) => {
+    if (!driveToken) return;
+    setImportError(null);
+    setDriveBusy(true);
+    try {
+      const raw = await downloadDriveBackup(driveToken, file.id);
+      onPendingBackupChange(raw, file.name);
+      setInspectedBackup(null);
+      setInspectedMdPayload(null);
+      setImportSummary(null);
+      setShowDrivePicker(false);
+    } catch (err) {
+      setImportError(
+        err instanceof Error ? err.message : 'Failed to download backup from Drive.',
+      );
+    } finally {
+      setDriveBusy(false);
+    }
+  };
 
   const handleVerifyBackupFile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -145,6 +205,10 @@ export const ImportDataSection: React.FC<ImportDataSectionProps> = ({
     }
   };
 
+  const hasGoogleClientId = Boolean(
+    getEffectiveGoogleClientId(settings.googleDriveClientId),
+  );
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
@@ -195,6 +259,19 @@ export const ImportDataSection: React.FC<ImportDataSectionProps> = ({
           Select .knowledgebackup
         </Button>
 
+        {hasGoogleClientId && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={driveBusy}
+            onClick={() => void handleConnectDriveForImport()}
+          >
+            <Cloud className="h-3.5 w-3.5" />
+            {driveBusy ? 'Loading Drive…' : 'Import from Google Drive'}
+          </Button>
+        )}
+
         <div className="flex items-center gap-1.5">
           <select
             value={mdTargetSectionId}
@@ -219,6 +296,64 @@ export const ImportDataSection: React.FC<ImportDataSectionProps> = ({
           </Button>
         </div>
       </div>
+
+      {showDrivePicker && driveToken && (
+        <div className="rounded-md border bg-muted/20 p-3 space-y-2 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold flex items-center gap-1.5">
+              <Cloud className="h-3.5 w-3.5" />
+              Google Drive Backups ({driveFiles.length})
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 text-xs"
+              disabled={driveBusy}
+              onClick={() => void handleConnectDriveForImport()}
+            >
+              <RefreshCw className="h-3 w-3" />
+              Refresh
+            </Button>
+          </div>
+          {driveFiles.length > 0 ? (
+            <div className="divide-y rounded border bg-background max-h-44 overflow-y-auto">
+              {driveFiles.map((f) => (
+                <div
+                  key={f.id}
+                  className="flex items-center justify-between gap-2 px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{f.name}</div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {new Date(f.modifiedTime).toLocaleString()}
+                      {f.appProperties?.noteCount
+                        ? ` · ${f.appProperties.noteCount} notes`
+                        : ''}
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={driveBusy}
+                    onClick={() => void handleLoadDriveFile(f)}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Load &amp; Verify
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-muted-foreground">
+              No app-created <code>.knowledgebackup</code> files found in Google Drive yet.
+              Upload one from <strong>Google Drive (Optional)</strong>, or download a
+              manually saved file and click <strong>Select .knowledgebackup</strong>.
+            </div>
+          )}
+        </div>
+      )}
 
       {pendingBackupRaw && !inspectedBackup && (
         <form

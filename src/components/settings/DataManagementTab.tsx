@@ -99,6 +99,7 @@ export const DataManagementTab: React.FC<DataManagementTabProps> = ({
 
       {dataSubTab === 'import' && (
         <ImportDataSection
+          settings={settings}
           activeSections={activeSections}
           notes={notes}
           pendingBackupRaw={pendingBackupRaw}
