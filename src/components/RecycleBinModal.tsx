@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { formatRelativeDate } from '@/lib/utils';
+import { SectionIcon } from './SectionIcon';
 
 interface RecycleBinModalProps {
   open: boolean;
@@ -107,8 +108,9 @@ export const RecycleBinModal: React.FC<RecycleBinModalProps> = ({
               className="flex items-center justify-between rounded-md border px-3 py-2 text-xs"
             >
               <div>
-                <div className="font-medium">
-                  Section: {s.icon} {s.name}
+                <div className="flex items-center gap-1.5 font-medium">
+                  <SectionIcon icon={s.icon} className="h-3.5 w-3.5 shrink-0" />
+                  <span>Section: {s.name}</span>
                 </div>
                 <div className="text-muted-foreground">
                   Deleted {s.deletedAt ? formatRelativeDate(s.deletedAt) : ''}

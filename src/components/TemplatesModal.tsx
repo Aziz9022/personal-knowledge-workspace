@@ -119,7 +119,7 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
             >
               {activeSections.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.icon} {s.name}
+                  {s.name}
                 </option>
               ))}
             </select>

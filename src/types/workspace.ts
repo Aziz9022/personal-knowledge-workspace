@@ -236,3 +236,31 @@ export interface SearchResultItem {
   snippet: string;
   score: number;
 }
+
+export interface OutlineHeading {
+  id: string;
+  level: number;
+  text: string;
+  pos: number;
+}
+
+export type SettingsTab =
+  | 'general'
+  | 'appearance'
+  | 'editor'
+  | 'privacy'
+  | 'storage'
+  | 'data'
+  | 'shortcuts';
+
+export interface SearchPreset {
+  query?: string;
+  sectionId?: string | null;
+  subsectionId?: string | null;
+  tag?: string | null;
+}
+
+export interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}

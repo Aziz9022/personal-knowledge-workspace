@@ -1,0 +1,406 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { CheckCircle2, Upload } from 'lucide-react';
+import type {
+  ConflictDecision,
+  ImportNoteConflict,
+  Note,
+  Section,
+  WorkspacePayload,
+} from '@/types/workspace';
+import {
+  detectImportConflicts,
+  executeSelectiveImport,
+  inspectEncryptedBackup,
+  parseImportedMarkdownFiles,
+  type BackupInspectionResult,
+  type ImportSummary,
+} from '@/lib/backup';
+import { workspaceStore } from '@/lib/db';
+import { SelectionTree } from '@/components/SelectionTree';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+
+interface ImportDataSectionProps {
+  activeSections: Section[];
+  notes: Note[];
+  pendingBackupRaw: string | null;
+  pendingBackupFileName: string;
+  onPendingBackupChange: (raw: string | null, fileName: string) => void;
+  onRefreshStats: () => Promise<void>;
+  onWorkspaceMutated: () => Promise<void>;
+}
+
+export const ImportDataSection: React.FC<ImportDataSectionProps> = ({
+  activeSections,
+  notes,
+  pendingBackupRaw,
+  pendingBackupFileName,
+  onPendingBackupChange,
+  onRefreshStats,
+  onWorkspaceMutated,
+}) => {
+  const importBackupInputRef = useRef<HTMLInputElement>(null);
+  const importMdInputRef = useRef<HTMLInputElement>(null);
+  const [importBackupPwd, setImportBackupPwd] = useState('');
+  const [inspectedBackup, setInspectedBackup] = useState<BackupInspectionResult | null>(
+    null,
+  );
+  const [inspectedMdPayload, setInspectedMdPayload] = useState<WorkspacePayload | null>(
+    null,
+  );
+  const [importSelectedIds, setImportSelectedIds] = useState<Set<string>>(new Set());
+  const [importConflicts, setImportConflicts] = useState<ImportNoteConflict[]>([]);
+  const [identicalSkipCount, setIdenticalSkipCount] = useState(0);
+  const [importSummary, setImportSummary] = useState<ImportSummary | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [mdTargetSectionId, setMdTargetSectionId] = useState<string>(
+    activeSections[0]?.id ?? '',
+  );
+  const [confirmFullRestore, setConfirmFullRestore] = useState(false);
+
+  const activeImportPayload = inspectedBackup?.payload ?? inspectedMdPayload;
+
+  useEffect(() => {
+    setInspectedBackup(null);
+  }, [pendingBackupRaw]);
+
+  useEffect(() => {
+    if (!activeImportPayload) return;
+    const selectedIncoming = activeImportPayload.notes.filter((n) =>
+      importSelectedIds.has(n.id),
+    );
+    const diff = detectImportConflicts(selectedIncoming, notes);
+    setImportConflicts((prev) => {
+      const prevMap = new Map(prev.map((c) => [c.importedNote.id, c.decision]));
+      return diff.conflicts.map((c) => ({
+        ...c,
+        decision: prevMap.get(c.importedNote.id) ?? 'keep-existing',
+      }));
+    });
+    setIdenticalSkipCount(diff.identical.length);
+  }, [importSelectedIds, activeImportPayload, notes]);
+
+  const handleVerifyBackupFile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setImportError(null);
+    setImportSummary(null);
+    if (!pendingBackupRaw) return;
+    try {
+      const res = await inspectEncryptedBackup(pendingBackupRaw, importBackupPwd);
+      setInspectedBackup(res);
+      setInspectedMdPayload(null);
+      setImportSelectedIds(new Set(res.payload.notes.map((n) => n.id)));
+      const diff = detectImportConflicts(res.payload.notes, notes);
+      setImportConflicts(diff.conflicts);
+      setIdenticalSkipCount(diff.identical.length);
+    } catch (err) {
+      setInspectedBackup(null);
+      setImportError(
+        err instanceof Error ? err.message : 'Backup verification failed.',
+      );
+    }
+  };
+
+  const handleRunSelectiveImport = async () => {
+    if (!activeImportPayload) return;
+    setImportError(null);
+    try {
+      const decisionMap = new Map<string, ConflictDecision>(
+        importConflicts.map((c) => [c.importedNote.id, c.decision]),
+      );
+      const summary = await executeSelectiveImport(
+        workspaceStore,
+        activeImportPayload,
+        importSelectedIds,
+        decisionMap,
+      );
+      setImportSummary(summary);
+      await onWorkspaceMutated();
+      await onRefreshStats();
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'Import failed.');
+    }
+  };
+
+  const handleFullWorkspaceRestore = async () => {
+    if (!inspectedBackup) return;
+    setImportError(null);
+    try {
+      await workspaceStore.replaceWorkspaceWithPayload(inspectedBackup.payload);
+      setConfirmFullRestore(false);
+      await onWorkspaceMutated();
+      await onRefreshStats();
+      setImportSummary({
+        createdSections: inspectedBackup.payload.sections.length,
+        createdSubsections: inspectedBackup.payload.subsections.length,
+        importedNotes: inspectedBackup.payload.notes.length,
+        replacedNotes: 0,
+        duplicatedNotes: 0,
+        skippedIdentical: 0,
+        skippedByUser: 0,
+        importedAttachments: inspectedBackup.payload.attachments.length,
+      });
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'Full restoration failed.');
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        <input
+          ref={importBackupInputRef}
+          type="file"
+          accept=".knowledgebackup,application/json"
+          className="hidden"
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (!f) return;
+            onPendingBackupChange(await f.text(), f.name);
+            setInspectedBackup(null);
+            setInspectedMdPayload(null);
+            setImportSummary(null);
+            setImportError(null);
+          }}
+        />
+        <input
+          ref={importMdInputRef}
+          type="file"
+          accept=".md,text/markdown"
+          multiple
+          className="hidden"
+          onChange={async (e) => {
+            const files = e.target.files ? Array.from(e.target.files) : [];
+            e.target.value = '';
+            if (files.length === 0) return;
+            const targetSec = mdTargetSectionId || activeSections[0]?.id;
+            if (!targetSec) return;
+            const payload = await parseImportedMarkdownFiles(files, targetSec);
+            onPendingBackupChange(null, '');
+            setInspectedBackup(null);
+            setInspectedMdPayload(payload);
+            setImportSelectedIds(new Set(payload.notes.map((n) => n.id)));
+            setImportSummary(null);
+            setImportError(null);
+          }}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => importBackupInputRef.current?.click()}
+        >
+          <Upload className="h-3.5 w-3.5" />
+          Select .knowledgebackup
+        </Button>
+
+        <div className="flex items-center gap-1.5">
+          <select
+            value={mdTargetSectionId}
+            onChange={(e) => setMdTargetSectionId(e.target.value)}
+            className="h-8 rounded border bg-background px-2 text-xs"
+            aria-label="Target section for Markdown import"
+          >
+            {activeSections.map((s) => (
+              <option key={s.id} value={s.id}>
+                Into: {s.name}
+              </option>
+            ))}
+          </select>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => importMdInputRef.current?.click()}
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Import .md Files
+          </Button>
+        </div>
+      </div>
+
+      {pendingBackupRaw && !inspectedBackup && (
+        <form
+          onSubmit={handleVerifyBackupFile}
+          className="rounded-md border bg-muted/20 p-3 space-y-2"
+        >
+          <div className="text-xs font-medium">
+            Verify & Decrypt: {pendingBackupFileName}
+          </div>
+          <div className="flex gap-2">
+            <Input
+              type="password"
+              placeholder="Backup file password"
+              value={importBackupPwd}
+              onChange={(e) => setImportBackupPwd(e.target.value)}
+              className="h-8 text-xs"
+            />
+            <Button type="submit" size="sm">
+              Verify Backup
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {importError && (
+        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          {importError}
+        </div>
+      )}
+
+      {inspectedBackup && (
+        <div className="rounded-md border bg-emerald-500/5 p-3 text-xs space-y-1">
+          <div className="flex items-center gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400">
+            <CheckCircle2 className="h-4 w-4" />
+            Backup Verified (Format v{inspectedBackup.envelope.formatVersion}, SHA-256 OK)
+          </div>
+          <div className="text-muted-foreground">
+            Created: {new Date(inspectedBackup.envelope.createdAt).toLocaleString()} ·{' '}
+            {inspectedBackup.envelope.manifest.sectionCount} sections,{' '}
+            {inspectedBackup.envelope.manifest.noteCount} notes,{' '}
+            {inspectedBackup.envelope.manifest.attachmentCount} attachments
+          </div>
+        </div>
+      )}
+
+      {activeImportPayload && (
+        <div className="space-y-3">
+          <SelectionTree
+            sections={
+              activeImportPayload.sections.length > 0
+                ? activeImportPayload.sections
+                : activeSections.filter((s) => s.id === mdTargetSectionId)
+            }
+            subsections={activeImportPayload.subsections}
+            notes={activeImportPayload.notes}
+            selectedNoteIds={importSelectedIds}
+            onChangeSelectedNoteIds={setImportSelectedIds}
+          />
+
+          {identicalSkipCount > 0 && (
+            <div className="text-xs text-muted-foreground">
+              {identicalSkipCount} identical note(s) will be skipped automatically.
+            </div>
+          )}
+
+          {importConflicts.length > 0 && (
+            <div className="rounded-md border border-amber-500/40 bg-amber-500/5 p-3 space-y-3">
+              <div className="text-xs font-semibold text-amber-600 dark:text-amber-400">
+                {importConflicts.length} Conflict(s) Detected — Choose Resolution:
+              </div>
+              <div className="space-y-2 max-h-56 overflow-y-auto">
+                {importConflicts.map((conf) => (
+                  <div
+                    key={conf.importedNote.id}
+                    className="rounded border bg-background p-2.5 text-xs space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold">{conf.importedNote.title}</span>
+                      <select
+                        value={conf.decision}
+                        onChange={(e) => {
+                          const dec = e.target.value as ConflictDecision;
+                          setImportConflicts((prev) =>
+                            prev.map((item) =>
+                              item.importedNote.id === conf.importedNote.id
+                                ? { ...item, decision: dec }
+                                : item,
+                            ),
+                          );
+                        }}
+                        className="h-7 rounded border bg-background px-2 text-xs"
+                      >
+                        <option value="keep-existing">Keep existing</option>
+                        <option value="replace">Replace with imported</option>
+                        <option value="keep-both">Keep both</option>
+                      </select>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <div className="rounded bg-muted/40 p-2">
+                        <div className="font-medium text-[10px] uppercase text-muted-foreground">
+                          Existing ({new Date(conf.existingNote.updatedAt).toLocaleString()})
+                        </div>
+                        <div className="mt-1 line-clamp-3 text-[11px]">
+                          {conf.existingNote.contentText || '(empty)'}
+                        </div>
+                      </div>
+                      <div className="rounded bg-muted/40 p-2">
+                        <div className="font-medium text-[10px] uppercase text-muted-foreground">
+                          Imported ({new Date(conf.importedNote.updatedAt).toLocaleString()})
+                        </div>
+                        <div className="mt-1 line-clamp-3 text-[11px]">
+                          {conf.importedNote.contentText || '(empty)'}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              disabled={importSelectedIds.size === 0}
+              onClick={() => void handleRunSelectiveImport()}
+            >
+              Import Selected ({importSelectedIds.size} notes)
+            </Button>
+
+            {inspectedBackup && !confirmFullRestore && (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={() => setConfirmFullRestore(true)}
+              >
+                Replace Entire Workspace with Backup
+              </Button>
+            )}
+            {inspectedBackup && confirmFullRestore && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-destructive font-medium">
+                  Overwrite all local data?
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setConfirmFullRestore(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => void handleFullWorkspaceRestore()}
+                >
+                  Confirm Full Replace
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {importSummary && (
+        <div className="rounded-md border bg-emerald-500/10 p-3 text-xs space-y-1">
+          <div className="font-semibold">Import Complete</div>
+          <div>
+            Created {importSummary.createdSections} sections,{' '}
+            {importSummary.createdSubsections} subsections · Imported{' '}
+            {importSummary.importedNotes} new notes, replaced{' '}
+            {importSummary.replacedNotes}, duplicated{' '}
+            {importSummary.duplicatedNotes}, skipped{' '}
+            {importSummary.skippedIdentical + importSummary.skippedByUser} ·{' '}
+            {importSummary.importedAttachments} attachments.
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

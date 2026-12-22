@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Sparkles,
   Unlink,
+  X,
 } from 'lucide-react';
 import type { Note, NoteRevision } from '@/types/workspace';
 import type { OutlineHeading } from '@/editor/NoteEditor';
@@ -24,6 +25,7 @@ interface RightPanelProps {
   onRestoreRevision: (revision: NoteRevision) => Promise<void>;
   onLinkMentionInNote: (sourceNote: Note, targetNote: Note) => Promise<void>;
   onJumpToHeading?: (headingText: string) => void;
+  onClose?: () => void;
 }
 
 export const RightPanel: React.FC<RightPanelProps> = ({
@@ -35,6 +37,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   onRestoreRevision,
   onLinkMentionInNote,
   onJumpToHeading,
+  onClose,
 }) => {
   const [tab, setTab] = useState<'outline' | 'links' | 'history'>('outline');
   const [previewRevision, setPreviewRevision] = useState<NoteRevision | null>(null);
@@ -98,43 +101,55 @@ export const RightPanel: React.FC<RightPanelProps> = ({
 
   return (
     <aside className="no-print flex h-full w-72 shrink-0 flex-col border-l bg-muted/10">
-      <div className="grid grid-cols-3 border-b p-1 text-xs">
-        <button
-          type="button"
-          onClick={() => setTab('outline')}
-          className={`flex items-center justify-center gap-1 rounded py-1.5 font-medium ${
-            tab === 'outline'
-              ? 'bg-background text-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          <ListTree className="h-3.5 w-3.5" />
-          Outline
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('links')}
-          className={`flex items-center justify-center gap-1 rounded py-1.5 font-medium ${
-            tab === 'links'
-              ? 'bg-background text-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          <Link2 className="h-3.5 w-3.5" />
-          Links ({backlinks.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('history')}
-          className={`flex items-center justify-center gap-1 rounded py-1.5 font-medium ${
-            tab === 'history'
-              ? 'bg-background text-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          <History className="h-3.5 w-3.5" />
-          History
-        </button>
+      <div className="flex items-center border-b p-1 text-xs">
+        <div className="grid flex-1 grid-cols-3">
+          <button
+            type="button"
+            onClick={() => setTab('outline')}
+            className={`flex items-center justify-center gap-1 rounded py-1.5 font-medium ${
+              tab === 'outline'
+                ? 'bg-background text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <ListTree className="h-3.5 w-3.5" />
+            Outline
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('links')}
+            className={`flex items-center justify-center gap-1 rounded py-1.5 font-medium ${
+              tab === 'links'
+                ? 'bg-background text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Link2 className="h-3.5 w-3.5" />
+            Links ({backlinks.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('history')}
+            className={`flex items-center justify-center gap-1 rounded py-1.5 font-medium ${
+              tab === 'history'
+                ? 'bg-background text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <History className="h-3.5 w-3.5" />
+            History
+          </button>
+        </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="ml-1 rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden"
+            aria-label="Close right panel"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto p-3 space-y-5 text-xs">

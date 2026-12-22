@@ -442,7 +442,7 @@ export async function executeSelectiveImport(
         const fallback: Section = {
           id: secId,
           name: 'Imported Notes',
-          icon: '📥',
+          icon: 'inbox',
           order: ++maxSectionOrder,
           createdAt: Date.now(),
           updatedAt: Date.now(),

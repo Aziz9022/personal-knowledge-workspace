@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Folder, FolderOpen, FileText, Search } from 
 import type { Note, Section, Subsection } from '@/types/workspace';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { SectionIcon } from './SectionIcon';
 
 interface SelectionTreeProps {
   sections: Section[];
@@ -198,7 +199,11 @@ export const SelectionTree: React.FC<SelectionTreeProps> = ({
                   }}
                   onChange={(e) => toggleIds(allSecNoteIds, e.target.checked)}
                 />
-                <span className="text-sm">{sec.icon}</span>
+                <SectionIcon
+                  icon={sec.icon}
+                  className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                  style={sec.color ? { color: sec.color } : undefined}
+                />
                 <span className="flex-1 truncate text-sm font-medium">{sec.name}</span>
                 <span className="text-[11px] text-muted-foreground">
                   {checkedCount}/{allSecNoteIds.length}

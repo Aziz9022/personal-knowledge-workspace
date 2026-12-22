@@ -106,7 +106,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         <DialogHeader className="sr-only">
           <DialogTitle>Global Search</DialogTitle>
         </DialogHeader>
-        <div className="flex items-center border-b px-3 py-2.5 gap-2">
+        <div className="flex items-center border-b pl-3 pr-11 py-2.5 gap-2">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
           <input
             autoFocus
@@ -150,7 +150,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             <option value="">All sections</option>
             {activeSections.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.icon} {s.name}
+                {s.name}
               </option>
             ))}
           </select>
