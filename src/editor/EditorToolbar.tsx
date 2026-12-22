@@ -33,6 +33,8 @@ import { requestAutoOpenFormula } from './FormulaCalculatorKeypad';
 
 interface EditorToolbarProps {
   editor: Editor;
+  wikiLinkOpen?: boolean;
+  onToggleWikiLink: () => void;
   onSetHyperlink: () => void;
   onPickImages: (files: File[]) => Promise<void>;
   onPickPdf: (file: File) => Promise<void>;
@@ -49,6 +51,8 @@ const TEXT_COLORS = [
 
 export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   editor,
+  wikiLinkOpen = false,
+  onToggleWikiLink,
   onSetHyperlink,
   onPickImages,
   onPickPdf,
@@ -311,10 +315,17 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         <Link2 className="h-4 w-4" />
       </ToolbarBtn>
       <ToolbarBtn
-        onClick={() => editor.chain().focus().insertContent('[[').run()}
-        title="Insert Internal Note Link [[...]]"
+        active={wikiLinkOpen}
+        onClick={onToggleWikiLink}
+        title={
+          wikiLinkOpen
+            ? 'Close Internal Note Link (]])'
+            : 'Open Internal Note Link ([[)'
+        }
       >
-        <span className="text-xs font-mono font-semibold">[[]]</span>
+        <span className="text-xs font-mono font-semibold">
+          {wikiLinkOpen ? ']]' : '[['}
+        </span>
       </ToolbarBtn>
       <ToolbarBtn
         onClick={() => imageInputRef.current?.click()}

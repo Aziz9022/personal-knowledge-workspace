@@ -339,6 +339,45 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
     [editor, wikiPicker],
   );
 
+  const handleToggleWikiLink = useCallback(() => {
+    if (!editor) return;
+    const { from, to } = editor.state.selection;
+    if (wikiPicker?.open) {
+      const label = wikiPicker.query.trim();
+      if (!label) {
+        editor.chain().focus().insertContent(']]').run();
+        setWikiPicker(null);
+        return;
+      }
+      const matched = resolveNoteByIdOrTitle('', label);
+      insertWikiLink(matched ?? { id: '', title: label });
+      return;
+    }
+
+    if (from < to) {
+      const selectedText = editor.state.doc.textBetween(from, to, ' ').trim();
+      if (selectedText) {
+        const matched = resolveNoteByIdOrTitle('', selectedText);
+        editor
+          .chain()
+          .focus()
+          .deleteRange({ from, to })
+          .insertContent({
+            type: 'wikiLink',
+            attrs: {
+              noteId: matched?.id ?? '',
+              label: matched?.title ?? selectedText,
+            },
+          })
+          .insertContent(' ')
+          .run();
+        return;
+      }
+    }
+
+    editor.chain().focus().insertContent('[[').run();
+  }, [editor, wikiPicker, resolveNoteByIdOrTitle, insertWikiLink]);
+
   const handleAttachPdf = async (file: File) => {
     try {
       const { attachment, quotaWarning } = await readPdfFileToAttachment(file, note.id);
@@ -385,6 +424,8 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       <div className="flex flex-col h-full">
         <EditorToolbar
           editor={editor}
+          wikiLinkOpen={Boolean(wikiPicker?.open)}
+          onToggleWikiLink={handleToggleWikiLink}
           onSetHyperlink={setHyperlink}
           onPickImages={handleImageFiles}
           onPickPdf={handleAttachPdf}

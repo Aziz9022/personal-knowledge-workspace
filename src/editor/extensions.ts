@@ -239,6 +239,20 @@ export const WikiLink = Node.create({
   addNodeView() {
     return ReactNodeViewRenderer(WikiLinkView);
   },
+
+  addInputRules() {
+    return [
+      new InputRule({
+        find: /\[\[([^\[\]\n]+)\]\]$/,
+        handler: ({ state, range, match }) => {
+          const label = match[1]?.trim();
+          if (!label) return null;
+          const { tr } = state;
+          tr.replaceWith(range.from, range.to, this.type.create({ noteId: '', label }));
+        },
+      }),
+    ];
+  },
 });
 
 /**
