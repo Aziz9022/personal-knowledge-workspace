@@ -29,6 +29,11 @@ const GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client';
 
 let gisLoadPromise: Promise<void> | null = null;
 
+export function hasEnvGoogleClientId(): boolean {
+  const envId = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim();
+  return Boolean(envId);
+}
+
 export function getEffectiveGoogleClientId(settingsClientId?: string): string {
   const custom = settingsClientId?.trim();
   if (custom) return custom;

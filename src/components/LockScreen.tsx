@@ -1,9 +1,17 @@
 import React, { useRef, useState } from 'react';
-import { BookOpen, Lock, ShieldCheck, Upload } from 'lucide-react';
+import { BookOpen, Cloud, Lock, ShieldCheck, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { inspectEncryptedBackup } from '@/lib/backup';
 import { workspaceStore } from '@/lib/db';
+import {
+  downloadDriveBackup,
+  getEffectiveGoogleClientId,
+  hasEnvGoogleClientId,
+  listDriveBackups,
+  requestGoogleAccessToken,
+  type DriveBackupFileSummary,
+} from '@/lib/gdrive';
 import { createDemoSeedData } from '@/lib/templates';
 
 interface LockScreenProps {
@@ -27,6 +35,10 @@ export const LockScreen: React.FC<LockScreenProps> = ({
   const [backupFileName, setBackupFileName] = useState<string>('');
   const [backupPassword, setBackupPassword] = useState('');
   const [newWorkspacePassword, setNewWorkspacePassword] = useState('');
+  const [driveClientId, setDriveClientId] = useState('');
+  const [driveFiles, setDriveFiles] = useState<DriveBackupFileSummary[] | null>(null);
+  const [driveToken, setDriveToken] = useState<string | null>(null);
+  const [showDriveRestore, setShowDriveRestore] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleUnlock = async (e: React.FormEvent) => {
@@ -105,6 +117,37 @@ export const LockScreen: React.FC<LockScreenProps> = ({
       await onUnlocked();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Backup restoration failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleLoadFromGoogleDrive = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      const token = await requestGoogleAccessToken(driveClientId, true);
+      setDriveToken(token);
+      const files = await listDriveBackups(token);
+      setDriveFiles(files);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Google Sign-In failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSelectDriveBackup = async (file: DriveBackupFileSummary) => {
+    if (!driveToken) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const text = await downloadDriveBackup(driveToken, file.id);
+      setBackupFileText(text);
+      setBackupFileName(file.name);
+      setShowDriveRestore(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to download Drive backup.');
     } finally {
       setBusy(false);
     }
@@ -268,7 +311,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
           </form>
         ) : (
           <form onSubmit={handleFreshRestore} className="space-y-4">
-            <div>
+            <div className="space-y-2">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -282,16 +325,81 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                   setBackupFileText(await f.text());
                 }}
               />
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload className="h-4 w-4" />
-                {backupFileName || 'Select .knowledgebackup file'}
-              </Button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full text-xs"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  {backupFileName || 'Local .knowledgebackup'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full text-xs"
+                  onClick={() => {
+                    if (hasEnvGoogleClientId()) {
+                      void handleLoadFromGoogleDrive();
+                    } else {
+                      setShowDriveRestore((v) => !v);
+                    }
+                  }}
+                  disabled={busy}
+                >
+                  <Cloud className="h-3.5 w-3.5" />
+                  Sign in with Google
+                </Button>
+              </div>
             </div>
+
+            {showDriveRestore && !hasEnvGoogleClientId() && (
+              <div className="rounded-md border bg-muted/30 p-3 space-y-2">
+                <label className="text-[11px] font-medium block">
+                  Google OAuth Client ID
+                </label>
+                <div className="flex gap-1.5">
+                  <Input
+                    value={driveClientId}
+                    onChange={(e) => setDriveClientId(e.target.value)}
+                    placeholder="xxxx.apps.googleusercontent.com"
+                    className="h-8 text-xs"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={busy || !getEffectiveGoogleClientId(driveClientId)}
+                    onClick={() => void handleLoadFromGoogleDrive()}
+                  >
+                    Connect
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {driveFiles && (
+              <div className="rounded-md border divide-y max-h-36 overflow-y-auto text-xs">
+                {driveFiles.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => void handleSelectDriveBackup(f)}
+                    className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-accent"
+                  >
+                    <span className="truncate font-medium">{f.name}</span>
+                    <span className="ml-2 shrink-0 text-[11px] text-muted-foreground">
+                      {new Date(f.modifiedTime).toLocaleDateString()}
+                    </span>
+                  </button>
+                ))}
+                {driveFiles.length === 0 && (
+                  <div className="p-3 text-center text-muted-foreground">
+                    No .knowledgebackup files found in this Google Drive.
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="space-y-2">
               <label className="text-xs font-medium">Backup File Password</label>

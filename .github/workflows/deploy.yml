@@ -37,6 +37,7 @@ jobs:
         run: npm run build
         env:
           VITE_BASE_PATH: /personal-knowledge-workspace/
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

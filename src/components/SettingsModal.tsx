@@ -11,6 +11,7 @@ import {
   Lock,
   Printer,
   RefreshCw,
+  Share2,
   Shield,
   Sliders,
   Smartphone,
@@ -44,6 +45,7 @@ import {
   downloadDriveBackup,
   fetchGoogleUserProfile,
   getEffectiveGoogleClientId,
+  hasEnvGoogleClientId,
   listDriveBackups,
   requestGoogleAccessToken,
   revokeGoogleAccessToken,
@@ -164,6 +166,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [drivePwd, setDrivePwd] = useState('');
   const [driveStatus, setDriveStatus] = useState<string | null>(null);
   const [driveBusy, setDriveBusy] = useState(false);
+  const [showCustomClientId, setShowCustomClientId] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -211,6 +214,55 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       });
     } finally {
       setPwdBusy(false);
+    }
+  };
+
+  const handleShareBackup = async () => {
+    setExportStatus(null);
+    if (exportSelectedIds.size === 0) {
+      setExportStatus('Select at least one note to share.');
+      return;
+    }
+    if (exportBackupPwd.length < 4) {
+      setExportStatus('Enter a backup encryption password (at least 4 characters).');
+      return;
+    }
+    try {
+      const fullPayload = await workspaceStore.exportAllDecryptedPayload();
+      const filtered = filterPayloadBySelection(fullPayload, exportSelectedIds);
+      const envelope = await createEncryptedBackupEnvelope(filtered, exportBackupPwd);
+      const stamp = new Date().toISOString().slice(0, 10);
+      const filename = `knowledge-backup-${stamp}.knowledgebackup`;
+      const file = new File([JSON.stringify(envelope, null, 2)], filename, {
+        type: 'application/json',
+      });
+
+      if (
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function' &&
+        (!navigator.canShare || navigator.canShare({ files: [file] }))
+      ) {
+        await navigator.share({
+          title: 'Encrypted Knowledge Backup',
+          files: [file],
+        });
+        await workspaceStore.updateLastBackupTimestamp();
+        setStats(await workspaceStore.getStorageStats());
+        await onWorkspaceMutated();
+        setExportStatus(`Shared encrypted ${filename} (${filtered.notes.length} notes).`);
+      } else {
+        triggerFileDownload(
+          JSON.stringify(envelope, null, 2),
+          filename,
+          'application/json',
+        );
+        setExportStatus(
+          'Browser file-sharing is unavailable here; downloaded .knowledgebackup instead.',
+        );
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
+      setExportStatus(err instanceof Error ? err.message : 'Share failed.');
     }
   };
 
@@ -1030,6 +1082,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           <Download className="h-3.5 w-3.5" />
                           Export .knowledgebackup
                         </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void handleShareBackup()}
+                          title="Send encrypted backup directly to Google Drive, Files, or other apps"
+                        >
+                          <Share2 className="h-3.5 w-3.5" />
+                          Share
+                        </Button>
                       </div>
                     </div>
 
@@ -1377,22 +1439,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         and connect your Google Drive directly. Backups are encrypted
                         locally as <code>.knowledgebackup</code> before upload.
                       </p>
-                      <div className="space-y-1.5">
-                        <label className="text-[11px] font-medium text-foreground">
-                          Google OAuth 2.0 Client ID (Web Application)
-                        </label>
-                        <div className="flex flex-wrap gap-2">
-                          <Input
-                            placeholder="xxxx.apps.googleusercontent.com"
-                            value={settings.googleDriveClientId ?? ''}
-                            onChange={(e) =>
-                              void onUpdateSettings({
-                                ...settings,
-                                googleDriveClientId: e.target.value,
-                              })
-                            }
-                            className="h-8 flex-1 min-w-[240px] text-xs"
-                          />
+                      <div className="space-y-2">
+                        {(!hasEnvGoogleClientId() || showCustomClientId) && (
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-medium text-foreground">
+                              Google OAuth 2.0 Client ID (Web Application)
+                            </label>
+                            <Input
+                              placeholder="xxxx.apps.googleusercontent.com"
+                              value={settings.googleDriveClientId ?? ''}
+                              onChange={(e) =>
+                                void onUpdateSettings({
+                                  ...settings,
+                                  googleDriveClientId: e.target.value,
+                                })
+                              }
+                              className="h-8 w-full text-xs"
+                            />
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-2">
                           {!driveToken ? (
                             <Button
                               type="button"
@@ -1407,7 +1474,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               Sign in with Google
                             </Button>
                           ) : (
-                            <div className="flex items-center gap-1.5">
+                            <>
                               <Button
                                 type="button"
                                 variant="outline"
@@ -1426,7 +1493,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               >
                                 Disconnect
                               </Button>
-                            </div>
+                            </>
+                          )}
+                          {hasEnvGoogleClientId() && (
+                            <button
+                              type="button"
+                              onClick={() => setShowCustomClientId((v) => !v)}
+                              className="ml-auto text-[11px] text-muted-foreground underline hover:text-foreground"
+                            >
+                              {showCustomClientId
+                                ? 'Hide custom Client ID'
+                                : 'Use custom Client ID'}
+                            </button>
                           )}
                         </div>
                         {!getEffectiveGoogleClientId(settings.googleDriveClientId) && (
@@ -1434,7 +1512,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             In Google Cloud Console → Credentials → Create OAuth Client ID
                             (Web application), add{' '}
                             <code>{window.location.origin}</code> under Authorized
-                            JavaScript origins, then paste the Client ID above.
+                            JavaScript origins, then paste the Client ID above (or set{' '}
+                            <code>VITE_GOOGLE_CLIENT_ID</code> in GitHub repository variables).
                           </p>
                         )}
                       </div>
