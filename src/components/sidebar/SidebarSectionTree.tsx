@@ -15,6 +15,10 @@ import {
 } from 'lucide-react';
 import type { Note, Section, Subsection } from '@/types/workspace';
 import { SECTION_ICON_CHOICES, SectionIcon } from '@/components/SectionIcon';
+import { LuVolume2 } from 'react-icons/lu';
+import { buildSectionSpeechItems, getConfiguredTtsLanguages } from '@/lib/tts';
+import { useWorkspaceStore } from '@/store/useWorkspaceStore';
+import { useTtsStore } from '@/store/useTtsStore';
 
 const COLOR_CHOICES = ['', '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
 
@@ -209,6 +213,23 @@ export const SidebarSectionTree: React.FC<SidebarSectionTreeProps> = ({
                       <ArrowDown className="h-3.5 w-3.5" /> Move Down
                     </MenuBtn>
                   )}
+                  <MenuBtn
+                    onClick={() => {
+                      setMenuSectionId(null);
+                      const secNotes = activeNotes.filter((n) => n.sectionId === sec.id);
+                      const settings = useWorkspaceStore.getState().settings;
+                      const primary = getConfiguredTtsLanguages(settings)[0];
+                      useTtsStore.getState().speakItems({
+                        lang: primary.lang,
+                        voiceUri: primary.voiceUri,
+                        rate: settings.ttsRate ?? 1,
+                        scope: 'section',
+                        items: buildSectionSpeechItems(sec.name, secNotes),
+                      });
+                    }}
+                  >
+                    <LuVolume2 className="h-3.5 w-3.5" /> Read Section Aloud
+                  </MenuBtn>
                   <MenuBtn
                     onClick={() => {
                       setMenuSectionId(null);

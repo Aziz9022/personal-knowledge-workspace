@@ -42,6 +42,7 @@ import { WorkspaceEditorProvider } from './EditorContext';
 import { EditorToolbar } from './EditorToolbar';
 import { WikiLinkPicker } from './WikiLinkPicker';
 import { PdfAttachmentsStrip } from './PdfAttachmentsStrip';
+import { useTtsStore } from '@/store/useTtsStore';
 
 export type { OutlineHeading };
 
@@ -253,11 +254,23 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
           setWikiPicker(null);
         }
       },
+      onSelectionUpdate({ editor: ed }) {
+        const { from, to } = ed.state.selection;
+        const selected =
+          from < to ? ed.state.doc.textBetween(from, to, '\n').trim() : '';
+        useTtsStore.getState().setSelectedTextSnapshot(selected);
+      },
     },
     [note.id],
   );
 
   editorRef.current = editor;
+
+  useEffect(() => {
+    return () => {
+      useTtsStore.getState().setSelectedTextSnapshot('');
+    };
+  }, [note.id]);
 
   useEffect(() => {
     if (!editor) return;

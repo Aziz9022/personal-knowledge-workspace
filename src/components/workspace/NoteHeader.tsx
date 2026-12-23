@@ -2,6 +2,7 @@ import React from 'react';
 import { Tag } from 'lucide-react';
 import type { Note } from '@/types/workspace';
 import { Badge } from '@/components/ui/badge';
+import { ReadAloudBar } from './ReadAloudBar';
 
 interface NoteHeaderProps {
   note: Note;
@@ -67,5 +68,7 @@ export const NoteHeader: React.FC<NoteHeaderProps> = ({
         />
       </form>
     </div>
+
+    <ReadAloudBar activeNote={note} />
   </div>
 );

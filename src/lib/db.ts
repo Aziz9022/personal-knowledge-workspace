@@ -163,6 +163,8 @@ export function getDefaultSettings(): WorkspaceSettings {
     defaultOpeningPage: 'last',
     quickCaptureSectionId: null,
     googleDriveClientId: '',
+    ttsLanguages: [{ lang: 'en-US', label: 'English' }],
+    ttsRate: 1,
     deviceId: generateId(),
   };
 }

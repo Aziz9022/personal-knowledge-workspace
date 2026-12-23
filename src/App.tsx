@@ -3,6 +3,7 @@ import { Plus, X } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import type { BeforeInstallPromptEvent, SettingsTab } from '@/types/workspace';
 import { useWorkspaceStore, workspaceSearchIndex } from '@/store/useWorkspaceStore';
+import { useTtsStore } from '@/store/useTtsStore';
 import { LockScreen } from '@/components/LockScreen';
 import { Sidebar } from '@/components/Sidebar';
 import { NoteEditor } from '@/editor/NoteEditor';
@@ -85,6 +86,7 @@ export function App() {
 
   useEffect(() => {
     void useWorkspaceStore.getState().checkBoot();
+    return useTtsStore.getState().initVoices();
   }, []);
 
   useEffect(() => {

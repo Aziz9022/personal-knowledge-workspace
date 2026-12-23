@@ -17,6 +17,7 @@ import type {
 import { getDefaultSettings, workspaceStore } from '@/lib/db';
 import { getBuiltInTemplates } from '@/lib/templates';
 import { WorkspaceSearchIndex } from '@/lib/search';
+import { useTtsStore } from '@/store/useTtsStore';
 import { TabSyncBroadcaster } from '@/lib/broadcast';
 import type { DriveBackupFileSummary, GoogleUserProfile } from '@/lib/gdrive';
 import {
@@ -288,6 +289,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
       saveTimer = null;
     }
     pendingNote = null;
+    useTtsStore.getState().stop();
     workspaceStore.lock();
     workspaceSearchIndex.clear();
     broadcaster?.postWorkspaceLocked();

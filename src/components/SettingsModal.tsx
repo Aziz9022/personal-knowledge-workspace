@@ -7,6 +7,7 @@ import {
   Shield,
   Sliders,
 } from 'lucide-react';
+import { LuVolume2 } from 'react-icons/lu';
 import type {
   Note,
   Section,
@@ -28,6 +29,7 @@ import {
   StorageSettingsTab,
 } from './settings/PrivacyStorageTabs';
 import { DataManagementTab } from './settings/DataManagementTab';
+import { SpeechSettingsTab } from './settings/SpeechSettingsTab';
 
 export type { SettingsTab };
 
@@ -57,6 +59,7 @@ const NAV_ITEMS: Array<{ id: SettingsTab; label: string; icon: React.ReactNode }
   { id: 'general', label: 'General', icon: <Sliders className="h-4 w-4" /> },
   { id: 'appearance', label: 'Appearance', icon: <Sliders className="h-4 w-4" /> },
   { id: 'editor', label: 'Editor', icon: <FileText className="h-4 w-4" /> },
+  { id: 'speech', label: 'Speech', icon: <LuVolume2 className="h-4 w-4" /> },
   { id: 'privacy', label: 'Privacy', icon: <Shield className="h-4 w-4" /> },
   { id: 'storage', label: 'Storage', icon: <HardDrive className="h-4 w-4" /> },
   { id: 'data', label: 'Data Management', icon: <Download className="h-4 w-4" /> },
@@ -162,6 +165,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             )}
             {tab === 'editor' && (
               <EditorSettingsTab
+                settings={settings}
+                onUpdateSettings={onUpdateSettings}
+              />
+            )}
+            {tab === 'speech' && (
+              <SpeechSettingsTab
                 settings={settings}
                 onUpdateSettings={onUpdateSettings}
               />

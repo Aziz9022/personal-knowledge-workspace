@@ -109,6 +109,12 @@ export interface DraftBuffer {
   updatedAt: number;
 }
 
+export interface SpeechLanguageConfig {
+  lang: string;
+  label: string;
+  voiceUri?: string;
+}
+
 export interface WorkspaceSettings {
   theme: ThemeMode;
   uiFontSize: FontSizeOption;
@@ -126,6 +132,8 @@ export interface WorkspaceSettings {
   defaultOpeningPage: 'last' | 'daily' | 'recent';
   quickCaptureSectionId?: string | null;
   googleDriveClientId?: string;
+  ttsLanguages?: SpeechLanguageConfig[];
+  ttsRate?: number;
   deviceId: string;
 }
 
@@ -248,6 +256,7 @@ export type SettingsTab =
   | 'general'
   | 'appearance'
   | 'editor'
+  | 'speech'
   | 'privacy'
   | 'storage'
   | 'data'
