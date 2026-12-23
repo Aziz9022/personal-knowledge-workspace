@@ -95,6 +95,9 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
   const lastSelectionRangeRef = useRef<{ from: number; to: number } | null>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  const hasLoadedContent = note.contentJson.length > 0;
+  const hasLoadedContentRef = useRef(hasLoadedContent);
+  hasLoadedContentRef.current = hasLoadedContent;
 
   const readerMode = useWorkspaceStore((s) => s.readerMode);
   const readerFont = useWorkspaceStore((s) => s.readerFont);
@@ -203,7 +206,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
   const editor = useEditor(
     {
       extensions,
-      editable: !readerMode,
+      editable: !readerMode && hasLoadedContent,
       content: initialDoc,
       editorProps: {
         attributes: {
@@ -256,6 +259,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
         },
       },
       onUpdate({ editor: ed }) {
+        if (!hasLoadedContentRef.current) return;
         const json = JSON.stringify(ed.getJSON());
         const text = ed.getText({ blockSeparator: '\n' });
         onChangeContent(json, text);
@@ -331,12 +335,12 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
 
   useEffect(() => {
     if (!editor) return;
-    const targetEditable = !readerMode;
+    const targetEditable = !readerMode && hasLoadedContent;
     if (editor.isEditable !== targetEditable) {
       editor.setEditable(targetEditable, false);
     }
     setSelectionAnchor(null);
-  }, [editor, readerMode]);
+  }, [editor, readerMode, hasLoadedContent]);
 
   useEffect(() => {
     lastSelectionRangeRef.current = null;
@@ -437,7 +441,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
   }, [editor]);
 
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || !hasLoadedContent) return;
     let cancelled = false;
 
     const extractHeadings = () => {
@@ -483,7 +487,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [editor, note.id, note.syncVersion]);
+  }, [editor, note.id, note.syncVersion, hasLoadedContent]);
 
   const matchingNotes = useMemo(() => {
     if (!wikiPicker?.open) return [];

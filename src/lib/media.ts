@@ -42,13 +42,20 @@ export async function checkStorageQuotaStatus(
   };
 }
 
-export async function compressImageFileToAttachment(
-  file: File,
-  noteId: string,
+export interface CompressedImageResult {
+  dataUrl: string;
+  base64: string;
+  mimeType: string;
+  width: number;
+  height: number;
+  estimatedBytes: number;
+}
+
+export async function compressImageDataUrlToWebP(
+  dataUrl: string,
   maxWidth = 1200,
-  quality = 0.82,
-): Promise<{ attachment: Attachment; quotaWarning: string | null }> {
-  const dataUrl = await readFileAsDataUrl(file);
+  quality = 0.75,
+): Promise<CompressedImageResult> {
   const img = await loadImage(dataUrl);
 
   let targetW = img.naturalWidth || img.width;
@@ -76,10 +83,86 @@ export async function compressImageFileToAttachment(
 
   const base64 = compressedDataUrl.split(',')[1] ?? '';
   const estimatedBytes = Math.ceil((base64.length * 3) / 4);
-  const quota = await checkStorageQuotaStatus(estimatedBytes);
+
+  return {
+    dataUrl: compressedDataUrl,
+    base64,
+    mimeType,
+    width: canvas.width,
+    height: canvas.height,
+    estimatedBytes,
+  };
+}
+
+export async function optimizeTiptapEmbeddedImages(
+  contentJsonString: string,
+  maxWidth = 1200,
+  quality = 0.75,
+): Promise<string> {
+  if (
+    typeof document === 'undefined' ||
+    !contentJsonString.includes('data:image/')
+  ) {
+    return contentJsonString;
+  }
+
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(contentJsonString) as Record<string, unknown>;
+  } catch {
+    return contentJsonString;
+  }
+
+  let changed = false;
+  async function walk(node: unknown): Promise<void> {
+    if (!node || typeof node !== 'object') return;
+    const rec = node as {
+      type?: string;
+      attrs?: { src?: string };
+      content?: unknown[];
+    };
+    if (
+      rec.type === 'image' &&
+      typeof rec.attrs?.src === 'string' &&
+      rec.attrs.src.startsWith('data:image/')
+    ) {
+      try {
+        const res = await compressImageDataUrlToWebP(
+          rec.attrs.src,
+          maxWidth,
+          quality,
+        );
+        if (res.dataUrl && res.dataUrl.length < rec.attrs.src.length) {
+          rec.attrs.src = res.dataUrl;
+          changed = true;
+        }
+      } catch {
+        // Skip optimization gracefully if image fails to decode in current runtime
+      }
+    }
+    if (Array.isArray(rec.content)) {
+      for (const child of rec.content) {
+        await walk(child);
+      }
+    }
+  }
+
+  await walk(parsed);
+  return changed ? JSON.stringify(parsed) : contentJsonString;
+}
+
+export async function compressImageFileToAttachment(
+  file: File,
+  noteId: string,
+  maxWidth = 1200,
+  quality = 0.75,
+): Promise<{ attachment: Attachment; quotaWarning: string | null }> {
+  const dataUrl = await readFileAsDataUrl(file);
+  const compressed = await compressImageDataUrlToWebP(dataUrl, maxWidth, quality);
+  const quota = await checkStorageQuotaStatus(compressed.estimatedBytes);
 
   if (quota.quotaBytes && quota.usageBytes !== null) {
-    if (quota.usageBytes + estimatedBytes > quota.quotaBytes) {
+    if (quota.usageBytes + compressed.estimatedBytes > quota.quotaBytes) {
       throw new Error(
         'Insufficient browser storage quota for this image. Export a backup and free up space first.',
       );
@@ -89,12 +172,14 @@ export async function compressImageFileToAttachment(
   const attachment: Attachment = {
     id: generateId(),
     noteId,
-    name: file.name.replace(/\.[^.]+$/, '') + (mimeType === 'image/webp' ? '.webp' : '.jpg'),
-    mimeType,
-    size: estimatedBytes,
-    dataBase64: base64,
-    width: canvas.width,
-    height: canvas.height,
+    name:
+      file.name.replace(/\.[^.]+$/, '') +
+      (compressed.mimeType === 'image/webp' ? '.webp' : '.jpg'),
+    mimeType: compressed.mimeType,
+    size: compressed.estimatedBytes,
+    dataBase64: compressed.base64,
+    width: compressed.width,
+    height: compressed.height,
     createdAt: Date.now(),
     deletedAt: null,
   };

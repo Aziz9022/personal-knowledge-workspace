@@ -58,16 +58,54 @@ export async function deriveAesGcmKey(
   );
 }
 
-export async function encryptString(
-  plaintext: string,
+async function transformWithStream(
+  data: Uint8Array,
+  stream: CompressionStream | DecompressionStream,
+): Promise<Uint8Array> {
+  const writer = stream.writable.getWriter();
+  const reader = stream.readable.getReader();
+
+  const writeAll = (async () => {
+    await writer.write(data as BufferSource);
+    await writer.close();
+  })();
+
+  const chunks: Uint8Array[] = [];
+  let totalLength = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    totalLength += value.byteLength;
+  }
+  await writeAll;
+
+  const result = new Uint8Array(totalLength);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return result;
+}
+
+export async function gzipCompress(data: Uint8Array): Promise<Uint8Array> {
+  return transformWithStream(data, new CompressionStream('gzip'));
+}
+
+export async function gzipDecompress(data: Uint8Array): Promise<Uint8Array> {
+  return transformWithStream(data, new DecompressionStream('gzip'));
+}
+
+export async function encryptBytes(
+  plainBytes: Uint8Array,
   key: CryptoKey,
 ): Promise<EncryptedBlob> {
   const iv = generateRandomBytes(12);
-  const encoded = new TextEncoder().encode(plaintext);
   const cipherBuffer = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv: iv as BufferSource },
     key,
-    encoded,
+    plainBytes as BufferSource,
   );
   return {
     iv: bytesToBase64(iv),
@@ -75,10 +113,10 @@ export async function encryptString(
   };
 }
 
-export async function decryptString(
+export async function decryptBytes(
   blob: EncryptedBlob,
   key: CryptoKey,
-): Promise<string> {
+): Promise<Uint8Array> {
   const iv = base64ToBytes(blob.iv);
   const cipher = base64ToBytes(blob.cipher);
   const plainBuffer = await crypto.subtle.decrypt(
@@ -86,7 +124,22 @@ export async function decryptString(
     key,
     cipher as BufferSource,
   );
-  return new TextDecoder().decode(plainBuffer);
+  return new Uint8Array(plainBuffer);
+}
+
+export async function encryptString(
+  plaintext: string,
+  key: CryptoKey,
+): Promise<EncryptedBlob> {
+  return encryptBytes(new TextEncoder().encode(plaintext), key);
+}
+
+export async function decryptString(
+  blob: EncryptedBlob,
+  key: CryptoKey,
+): Promise<string> {
+  const bytes = await decryptBytes(blob, key);
+  return new TextDecoder().decode(bytes);
 }
 
 export async function encryptJson<T>(data: T, key: CryptoKey): Promise<EncryptedBlob> {

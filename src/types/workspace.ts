@@ -47,6 +47,8 @@ export interface Note {
   linkedNoteIds: string[];
 }
 
+export type NoteMetadata = Omit<Note, 'contentJson' | 'contentText'>;
+
 export type RevisionReason =
   | 'autosave'
   | 'manual'
@@ -190,7 +192,8 @@ export interface WorkspacePayload {
 
 export interface EncryptedBackupEnvelope {
   format: 'personal-knowledge-workspace-backup';
-  formatVersion: number;
+  formatVersion: 1 | 2;
+  compression?: 'none' | 'gzip';
   appVersion: string;
   createdAt: number;
   deviceId?: string;

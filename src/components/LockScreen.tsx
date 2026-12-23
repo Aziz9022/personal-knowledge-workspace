@@ -39,6 +39,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
   const [driveFiles, setDriveFiles] = useState<DriveBackupFileSummary[] | null>(null);
   const [driveToken, setDriveToken] = useState<string | null>(null);
   const [showDriveRestore, setShowDriveRestore] = useState(false);
+  const [restoreProgress, setRestoreProgress] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleUnlock = async (e: React.FormEvent) => {
@@ -106,8 +107,17 @@ export const LockScreen: React.FC<LockScreenProps> = ({
       return;
     }
     setBusy(true);
+    setRestoreProgress('Decrypting...');
     try {
-      const inspected = await inspectEncryptedBackup(backupFileText, backupPassword);
+      const inspected = await inspectEncryptedBackup(
+        backupFileText,
+        backupPassword,
+        (stage) =>
+          setRestoreProgress(
+            stage === 'decrypting' ? 'Decrypting...' : 'Decompressing...',
+          ),
+      );
+      setRestoreProgress('Restoring notes...');
       await workspaceStore.restoreIntoFreshWorkspace(
         newWorkspacePassword,
         inspected.payload,
@@ -118,6 +128,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Backup restoration failed.');
     } finally {
+      setRestoreProgress(null);
       setBusy(false);
     }
   };
@@ -439,7 +450,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({
             )}
 
             <Button type="submit" className="w-full h-11 sm:h-10" disabled={busy}>
-              {busy ? 'Verifying & Restoring…' : 'Verify & Restore Workspace'}
+              {busy ? (restoreProgress ?? 'Verifying & Restoring…') : 'Verify & Restore Workspace'}
             </Button>
           </form>
         )}

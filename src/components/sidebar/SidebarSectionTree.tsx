@@ -214,17 +214,21 @@ export const SidebarSectionTree: React.FC<SidebarSectionTreeProps> = ({
                     </MenuBtn>
                   )}
                   <MenuBtn
-                    onClick={() => {
+                    onClick={async () => {
                       setMenuSectionId(null);
                       const secNotes = activeNotes.filter((n) => n.sectionId === sec.id);
-                      const settings = useWorkspaceStore.getState().settings;
+                      const storeState = useWorkspaceStore.getState();
+                      const hydratedNotes = secNotes.some((n) => !n.contentJson)
+                        ? await storeState.hydrateNotesByIds(secNotes.map((n) => n.id))
+                        : secNotes;
+                      const settings = storeState.settings;
                       const primary = getConfiguredTtsLanguages(settings)[0];
                       useTtsStore.getState().speakItems({
                         lang: primary.lang,
                         voiceUri: primary.voiceUri,
                         rate: settings.ttsRate ?? 1,
                         scope: 'section',
-                        items: buildSectionSpeechItems(sec.name, secNotes),
+                        items: buildSectionSpeechItems(sec.name, hydratedNotes),
                       });
                     }}
                   >

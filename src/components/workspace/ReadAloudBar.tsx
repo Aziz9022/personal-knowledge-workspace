@@ -98,7 +98,7 @@ export const ReadAloudBar: React.FC<ReadAloudBarProps> = ({ activeNote }) => {
     [notes, activeNote.sectionId],
   );
 
-  const playScope = (scope: TtsScope, langCfg: SpeechLanguageConfig = currentLangCfg) => {
+  const playScope = async (scope: TtsScope, langCfg: SpeechLanguageConfig = currentLangCfg) => {
     if (
       status !== 'idle' &&
       activeScope === scope &&
@@ -118,9 +118,15 @@ export const ReadAloudBar: React.FC<ReadAloudBarProps> = ({ activeNote }) => {
         label: 'Selected text',
       }));
     } else if (scope === 'section') {
+      const targetNotes = sectionNotes.length > 0 ? sectionNotes : [activeNote];
+      const hydratedNotes = targetNotes.some((n) => !n.contentJson)
+        ? await useWorkspaceStore
+            .getState()
+            .hydrateNotesByIds(targetNotes.map((n) => n.id))
+        : targetNotes;
       items = buildSectionSpeechItems(
         activeSection?.name ?? 'Section',
-        sectionNotes.length > 0 ? sectionNotes : [activeNote],
+        hydratedNotes,
       );
     } else {
       items = buildNoteSpeechItems(activeNote.title, activeNote.contentText);

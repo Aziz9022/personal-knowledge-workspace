@@ -75,6 +75,7 @@ export const ImportDataSection: React.FC<ImportDataSectionProps> = ({
   const [confirmFullRestore, setConfirmFullRestore] = useState(false);
   const [showDrivePicker, setShowDrivePicker] = useState(false);
   const [driveBusy, setDriveBusy] = useState(false);
+  const [importProgress, setImportProgress] = useState<string | null>(null);
 
   const activeImportPayload = inspectedBackup?.payload ?? inspectedMdPayload;
 
@@ -145,8 +146,16 @@ export const ImportDataSection: React.FC<ImportDataSectionProps> = ({
     setImportError(null);
     setImportSummary(null);
     if (!pendingBackupRaw) return;
+    setImportProgress('Decrypting...');
     try {
-      const res = await inspectEncryptedBackup(pendingBackupRaw, importBackupPwd);
+      const res = await inspectEncryptedBackup(
+        pendingBackupRaw,
+        importBackupPwd,
+        (stage) =>
+          setImportProgress(
+            stage === 'decrypting' ? 'Decrypting...' : 'Decompressing...',
+          ),
+      );
       setInspectedBackup(res);
       setInspectedMdPayload(null);
       setImportSelectedIds(new Set(res.payload.notes.map((n) => n.id)));
@@ -158,12 +167,15 @@ export const ImportDataSection: React.FC<ImportDataSectionProps> = ({
       setImportError(
         err instanceof Error ? err.message : 'Backup verification failed.',
       );
+    } finally {
+      setImportProgress(null);
     }
   };
 
   const handleRunSelectiveImport = async () => {
     if (!activeImportPayload) return;
     setImportError(null);
+    setImportProgress('Restoring notes...');
     try {
       const decisionMap = new Map<string, ConflictDecision>(
         importConflicts.map((c) => [c.importedNote.id, c.decision]),
@@ -179,12 +191,15 @@ export const ImportDataSection: React.FC<ImportDataSectionProps> = ({
       await onRefreshStats();
     } catch (err) {
       setImportError(err instanceof Error ? err.message : 'Import failed.');
+    } finally {
+      setImportProgress(null);
     }
   };
 
   const handleFullWorkspaceRestore = async () => {
     if (!inspectedBackup) return;
     setImportError(null);
+    setImportProgress('Restoring notes...');
     try {
       await workspaceStore.replaceWorkspaceWithPayload(inspectedBackup.payload);
       setConfirmFullRestore(false);
@@ -202,6 +217,8 @@ export const ImportDataSection: React.FC<ImportDataSectionProps> = ({
       });
     } catch (err) {
       setImportError(err instanceof Error ? err.message : 'Full restoration failed.');
+    } finally {
+      setImportProgress(null);
     }
   };
 
@@ -371,11 +388,25 @@ export const ImportDataSection: React.FC<ImportDataSectionProps> = ({
               onChange={(e) => setImportBackupPwd(e.target.value)}
               className="h-9 sm:h-8 min-w-0 w-full text-xs"
             />
-            <Button type="submit" size="sm" className="w-full sm:w-auto shrink-0">
-              Verify Backup
+            <Button
+              type="submit"
+              size="sm"
+              className="w-full sm:w-auto shrink-0"
+              disabled={importProgress !== null}
+            >
+              {importProgress ?? 'Verify Backup'}
             </Button>
           </div>
         </form>
+      )}
+
+      {importProgress && (
+        <div
+          role="status"
+          className="rounded-md border bg-muted/40 px-3 py-2 text-xs font-medium text-foreground"
+        >
+          {importProgress}
+        </div>
       )}
 
       {importError && (
@@ -479,7 +510,7 @@ export const ImportDataSection: React.FC<ImportDataSectionProps> = ({
             <Button
               type="button"
               size="sm"
-              disabled={importSelectedIds.size === 0}
+              disabled={importSelectedIds.size === 0 || importProgress !== null}
               onClick={() => void handleRunSelectiveImport()}
             >
               Import Selected ({importSelectedIds.size} notes)
@@ -512,9 +543,12 @@ export const ImportDataSection: React.FC<ImportDataSectionProps> = ({
                   type="button"
                   variant="destructive"
                   size="sm"
+                  disabled={importProgress !== null}
                   onClick={() => void handleFullWorkspaceRestore()}
                 >
-                  Confirm Full Replace
+                  {importProgress === 'Restoring notes...'
+                    ? 'Restoring notes...'
+                    : 'Confirm Full Replace'}
                 </Button>
               </div>
             )}

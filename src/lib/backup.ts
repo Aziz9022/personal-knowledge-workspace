@@ -14,17 +14,20 @@ import type {
 import {
   base64ToBytes,
   bytesToBase64,
-  decryptString,
+  decryptBytes,
   DEFAULT_PBKDF2_ITERATIONS,
   deriveAesGcmKey,
-  encryptString,
+  encryptBytes,
   generateRandomBytes,
+  gzipCompress,
+  gzipDecompress,
 } from './crypto';
 import {
   extractPlainTextFromTiptapJson,
   generateId,
   sanitizeFilename,
   sha256Hex,
+  sha256HexBytes,
 } from './utils';
 import {
   markdownToTiptapJson,
@@ -32,9 +35,10 @@ import {
   tiptapJsonToMarkdown,
 } from './markdown';
 import type { WorkspaceStore } from './db';
+import { optimizeTiptapEmbeddedImages } from './media';
 
 export const BACKUP_FORMAT_ID = 'personal-knowledge-workspace-backup';
-export const SUPPORTED_BACKUP_VERSION = 1;
+export const SUPPORTED_BACKUP_VERSION = 2;
 
 export interface BackupInspectionResult {
   envelope: EncryptedBackupEnvelope;
@@ -90,15 +94,17 @@ export async function createEncryptedBackupEnvelope(
   if (!backupPassword || backupPassword.length < 4) {
     throw new Error('Backup password must be at least 4 characters.');
   }
-  const serialized = JSON.stringify(payload);
-  const sha256Checksum = await sha256Hex(serialized);
+  const rawBytes = new TextEncoder().encode(JSON.stringify(payload));
+  const sha256Checksum = await sha256HexBytes(rawBytes);
+  const compressedBytes = await gzipCompress(rawBytes);
   const salt = generateRandomBytes(16);
   const key = await deriveAesGcmKey(backupPassword, salt, DEFAULT_PBKDF2_ITERATIONS);
-  const encrypted = await encryptString(serialized, key);
+  const encrypted = await encryptBytes(compressedBytes, key);
 
   return {
     format: BACKUP_FORMAT_ID,
     formatVersion: SUPPORTED_BACKUP_VERSION,
+    compression: 'gzip',
     appVersion: payload.appVersion,
     createdAt: Date.now(),
     deviceId: payload.deviceId,
@@ -124,9 +130,12 @@ export async function createEncryptedBackupEnvelope(
   };
 }
 
+export type BackupInspectProgressStage = 'decrypting' | 'decompressing';
+
 export async function inspectEncryptedBackup(
   rawText: string,
   backupPassword: string,
+  onProgress?: (stage: BackupInspectProgressStage) => void,
 ): Promise<BackupInspectionResult> {
   let envelope: EncryptedBackupEnvelope;
   try {
@@ -146,12 +155,13 @@ export async function inspectEncryptedBackup(
     throw new Error('Invalid backup file: missing required backup envelope fields.');
   }
 
-  if (envelope.formatVersion > SUPPORTED_BACKUP_VERSION || envelope.formatVersion < 1) {
+  if (envelope.formatVersion !== 1 && envelope.formatVersion !== 2) {
     throw new Error(
-      `Incompatible backup version (${envelope.formatVersion}). Supported version: ${SUPPORTED_BACKUP_VERSION}.`,
+      `Incompatible backup version (${envelope.formatVersion}). Supported versions: 1, 2.`,
     );
   }
 
+  onProgress?.('decrypting');
   const salt = base64ToBytes(envelope.kdf.saltBase64);
   const key = await deriveAesGcmKey(
     backupPassword,
@@ -159,9 +169,9 @@ export async function inspectEncryptedBackup(
     envelope.kdf.iterations || DEFAULT_PBKDF2_ITERATIONS,
   );
 
-  let plaintext: string;
+  let decryptedBytes: Uint8Array;
   try {
-    plaintext = await decryptString(
+    decryptedBytes = await decryptBytes(
       { iv: envelope.cipher.ivBase64, cipher: envelope.payloadCipherBase64 },
       key,
     );
@@ -169,7 +179,21 @@ export async function inspectEncryptedBackup(
     throw new Error('Incorrect backup password or corrupted encrypted payload.');
   }
 
-  const computedHash = await sha256Hex(plaintext);
+  let rawBytes: Uint8Array;
+  if (envelope.compression === 'gzip') {
+    onProgress?.('decompressing');
+    try {
+      rawBytes = await gzipDecompress(decryptedBytes);
+    } catch {
+      throw new Error('Corrupted backup file: failed to decompress gzip payload.');
+    }
+  } else if (!envelope.compression || envelope.compression === 'none') {
+    rawBytes = decryptedBytes;
+  } else {
+    throw new Error(`Unsupported backup compression format: ${String(envelope.compression)}.`);
+  }
+
+  const computedHash = await sha256HexBytes(rawBytes);
   const checksumValid = computedHash === envelope.sha256Checksum;
   if (!checksumValid) {
     throw new Error('Backup integrity check failed: SHA-256 checksum mismatch.');
@@ -177,6 +201,7 @@ export async function inspectEncryptedBackup(
 
   let payload: WorkspacePayload;
   try {
+    const plaintext = new TextDecoder().decode(rawBytes);
     payload = JSON.parse(plaintext) as WorkspacePayload;
   } catch {
     throw new Error('Corrupted backup payload: decrypted content is not valid JSON.');
@@ -262,7 +287,11 @@ export async function buildMarkdownZipBlob(
     zip.file(relPath, frontmatter + md);
   }
 
-  return zip.generateAsync({ type: 'blob' });
+  return zip.generateAsync({
+    type: 'blob',
+    compression: 'DEFLATE',
+    compressionOptions: { level: 9 },
+  });
 }
 
 export function buildStructuredJsonString(payload: WorkspacePayload): string {
@@ -504,11 +533,20 @@ export async function executeSelectiveImport(
       ? subsectionIdMap.get(incNote.subsectionId) ?? incNote.subsectionId
       : null;
 
+    const optimizedContentJson = incNote.contentJson.includes('data:image/')
+      ? await optimizeTiptapEmbeddedImages(incNote.contentJson)
+      : incNote.contentJson;
+
+    const preparedNote =
+      optimizedContentJson === incNote.contentJson
+        ? incNote
+        : { ...incNote, contentJson: optimizedContentJson };
+
     const existing = existingNotesById.get(incNote.id);
     if (!existing) {
       await store.saveNote(
         {
-          ...incNote,
+          ...preparedNote,
           sectionId: mappedSectionId,
           subsectionId: mappedSubId,
           syncVersion: Math.max(0, incNote.syncVersion - 1),
@@ -536,7 +574,7 @@ export async function executeSelectiveImport(
           reason: 'pre-import',
         });
         await store.saveNote({
-          ...incNote,
+          ...preparedNote,
           sectionId: mappedSectionId,
           subsectionId: mappedSubId,
           syncVersion: existing.syncVersion,
@@ -547,7 +585,7 @@ export async function executeSelectiveImport(
         const newNoteId = generateId();
         await store.saveNote(
           {
-            ...incNote,
+            ...preparedNote,
             id: newNoteId,
             title: `${incNote.title} (Imported)`,
             sectionId: mappedSectionId,

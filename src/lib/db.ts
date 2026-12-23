@@ -4,6 +4,7 @@ import type {
   DraftBuffer,
   EncryptedBlob,
   Note,
+  NoteMetadata,
   NoteRevision,
   NoteTemplate,
   ReencryptRecoveryRecord,
@@ -56,6 +57,8 @@ export interface EncryptedNoteRow {
   deletedAt: number | null;
   iv: string;
   cipher: string;
+  metaIv?: string;
+  metaCipher?: string;
 }
 
 export interface EncryptedRevisionRow {
@@ -522,17 +525,7 @@ export class WorkspaceStore {
       }),
     );
     const encNotes = await Promise.all(
-      snapshot.notes.map(async (n) => {
-        const enc = await encryptJson(n, key);
-        return {
-          id: n.id,
-          sectionId: n.sectionId,
-          subsectionId: n.subsectionId,
-          updatedAt: n.updatedAt,
-          deletedAt: n.deletedAt,
-          ...enc,
-        };
-      }),
+      snapshot.notes.map((n) => this.encodeEncryptedNoteRow(n, key)),
     );
     const encRevisions = await Promise.all(
       snapshot.revisions.map(async (r) => {
@@ -710,12 +703,92 @@ export class WorkspaceStore {
     await this.db.subsections.bulkPut(rows);
   }
 
+  private extractNoteMetadata(note: Note): NoteMetadata {
+    return {
+      id: note.id,
+      title: note.title,
+      sectionId: note.sectionId,
+      subsectionId: note.subsectionId,
+      tags: note.tags,
+      isPinned: note.isPinned,
+      isFavorite: note.isFavorite,
+      isDailyNote: note.isDailyNote,
+      dailyDate: note.dailyDate,
+      createdAt: note.createdAt,
+      updatedAt: note.updatedAt,
+      deletedAt: note.deletedAt,
+      contentHash: note.contentHash,
+      syncVersion: note.syncVersion,
+      linkedNoteIds: note.linkedNoteIds,
+    };
+  }
+
+  private async encodeEncryptedNoteRow(
+    note: Note,
+    key: CryptoKey,
+  ): Promise<EncryptedNoteRow> {
+    const metadata = this.extractNoteMetadata(note);
+    const [encFull, encMeta] = await Promise.all([
+      encryptJson(note, key),
+      encryptJson(metadata, key),
+    ]);
+    return {
+      id: note.id,
+      sectionId: note.sectionId,
+      subsectionId: note.subsectionId,
+      updatedAt: note.updatedAt,
+      deletedAt: note.deletedAt,
+      iv: encFull.iv,
+      cipher: encFull.cipher,
+      metaIv: encMeta.iv,
+      metaCipher: encMeta.cipher,
+    };
+  }
+
   // --- Notes ---
   public async getNoteById(noteId: string): Promise<Note | null> {
     const key = this.requireKey();
     const row = await this.db.notes.get(noteId);
     if (!row) return null;
     return decryptJson<Note>({ iv: row.iv, cipher: row.cipher }, key);
+  }
+
+  /**
+   * Loads only lightweight note metadata (`id`, `title`, `sectionId`, `subsectionId`,
+   * `tags`, `updatedAt`, `isPinned`, `isFavorite`, etc.) without reading/decrypting heavy
+   * `contentJson` payloads unless a legacy row lacks `metaCipher`.
+   */
+  public async getAllNoteMetadata(): Promise<Note[]> {
+    const key = this.requireKey();
+    const rows = await this.db.notes.toArray();
+    const results: Note[] = [];
+    const chunkSize = 200;
+    for (let i = 0; i < rows.length; i += chunkSize) {
+      const chunk = rows.slice(i, i + chunkSize);
+      const decrypted = await Promise.all(
+        chunk.map(async (r): Promise<Note> => {
+          if (r.metaIv && r.metaCipher) {
+            const meta = await decryptJson<NoteMetadata>(
+              { iv: r.metaIv, cipher: r.metaCipher },
+              key,
+            );
+            return {
+              ...meta,
+              contentJson: '',
+              contentText: '',
+            };
+          }
+          const full = await decryptJson<Note>({ iv: r.iv, cipher: r.cipher }, key);
+          return {
+            ...this.extractNoteMetadata(full),
+            contentJson: '',
+            contentText: '',
+          };
+        }),
+      );
+      results.push(...decrypted);
+    }
+    return results;
   }
 
   public async getAllNotes(): Promise<Note[]> {
@@ -760,15 +833,8 @@ export class WorkspaceStore {
       syncVersion: note.syncVersion + 1,
     };
 
-    const enc = await encryptJson(updatedNote, key);
-    await this.db.notes.put({
-      id: updatedNote.id,
-      sectionId: updatedNote.sectionId,
-      subsectionId: updatedNote.subsectionId,
-      updatedAt: updatedNote.updatedAt,
-      deletedAt: updatedNote.deletedAt,
-      ...enc,
-    });
+    const row = await this.encodeEncryptedNoteRow(updatedNote, key);
+    await this.db.notes.put(row);
 
     if (options?.recordRevision) {
       await this.addRevision({
@@ -789,17 +855,7 @@ export class WorkspaceStore {
   public async saveNotesBulk(notes: Note[]): Promise<void> {
     const key = this.requireKey();
     const rows = await Promise.all(
-      notes.map(async (n) => {
-        const enc = await encryptJson(n, key);
-        return {
-          id: n.id,
-          sectionId: n.sectionId,
-          subsectionId: n.subsectionId,
-          updatedAt: n.updatedAt,
-          deletedAt: n.deletedAt,
-          ...enc,
-        };
-      }),
+      notes.map((n) => this.encodeEncryptedNoteRow(n, key)),
     );
     await this.db.notes.bulkPut(rows);
   }

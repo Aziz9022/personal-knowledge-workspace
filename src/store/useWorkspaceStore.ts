@@ -111,6 +111,7 @@ export interface WorkspaceStoreState {
   loadWorkspaceData: (selectPreferred?: boolean) => Promise<void>;
   initBroadcaster: () => () => void;
   loadActiveNoteSidecars: (noteId: string) => Promise<void>;
+  hydrateNotesByIds: (noteIds: string[]) => Promise<Note[]>;
 
   updateSettings: (next: WorkspaceSettings, persist?: boolean) => Promise<void>;
   setDeferredInstallPrompt: (ev: BeforeInstallPromptEvent | null) => void;
@@ -348,13 +349,13 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   },
 
   loadWorkspaceData: async (selectPreferred = false) => {
-    const [loadedSettings, meta, secs, subs, allNotes, searches, tpls] =
+    const [loadedSettings, meta, secs, subs, noteStubs, searches, tpls] =
       await Promise.all([
         workspaceStore.getSettings(),
         workspaceStore.getMeta(),
         workspaceStore.getAllSections(),
         workspaceStore.getAllSubsections(),
-        workspaceStore.getAllNotes(),
+        workspaceStore.getAllNoteMetadata(),
         workspaceStore.getAllSavedSearches(),
         workspaceStore.getAllTemplates(),
       ]);
@@ -366,30 +367,61 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     const customTemplates = tpls.filter((t) => !t.isBuiltIn);
     const mergedTemplates = [...getBuiltInTemplates(), ...customTemplates];
 
+    const activeList = noteStubs
+      .filter((n) => n.deletedAt === null)
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+
+    const existingActiveId = get().activeNoteId;
+    const chosenId = selectPreferred
+      ? (activeList[0]?.id ?? null)
+      : existingActiveId && noteStubs.some((n) => n.id === existingActiveId)
+        ? existingActiveId
+        : null;
+
+    // Defer parsing/loading heavy contentJson until the user selects a note
+    let initialNotes = noteStubs;
+    if (chosenId) {
+      const activeFull = await workspaceStore.getNoteById(chosenId);
+      if (activeFull) {
+        initialNotes = noteStubs.map((n) => (n.id === chosenId ? activeFull : n));
+      }
+    }
+
     set({
       settings: loadedSettings,
       lastBackupAt: meta?.lastBackupAt ?? null,
       sections: secs,
       subsections: subs,
-      notes: allNotes,
+      notes: initialNotes,
       savedSearches: searches,
       templates: mergedTemplates,
     });
 
-    await workspaceSearchIndex.buildIndexChunked(allNotes, secs, subs);
+    await workspaceSearchIndex.buildIndexChunked(initialNotes, secs, subs);
+
+    // Index full note text asynchronously for search without keeping heavy contentJson in UI state
+    window.setTimeout(() => {
+      if (!get().isUnlocked) return;
+      void workspaceStore
+        .getAllNotes()
+        .then((fullNotes) => {
+          if (!get().isUnlocked) return;
+          return workspaceSearchIndex.buildIndexChunked(
+            fullNotes,
+            get().sections,
+            get().subsections,
+          );
+        })
+        .catch(() => {});
+    }, 50);
 
     if (selectPreferred) {
-      const activeList = allNotes
-        .filter((n) => n.deletedAt === null)
-        .sort((a, b) => b.updatedAt - a.updatedAt);
-
-      if (activeList.length > 0) {
-        const chosen = activeList[0];
+      if (chosenId) {
         set({
           rightPanelOpen: loadedSettings.outlineDefaultOpen,
-          activeNoteId: chosen.id,
-          openTabIds: [chosen.id],
-          recentNoteIds: [chosen.id],
+          activeNoteId: chosenId,
+          openTabIds: [chosenId],
+          recentNoteIds: [chosenId],
         });
       } else {
         set({ rightPanelOpen: loadedSettings.outlineDefaultOpen });
@@ -417,16 +449,54 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     };
   },
 
+  hydrateNotesByIds: async (noteIds) => {
+    const uniqueIds = Array.from(new Set(noteIds));
+    const currentNotes = get().notes;
+    const byId = new Map(currentNotes.map((n) => [n.id, n]));
+    const missing = uniqueIds.filter((id) => {
+      const existing = byId.get(id);
+      return existing && !existing.contentJson;
+    });
+    if (missing.length > 0) {
+      const loaded = await Promise.all(
+        missing.map((id) => workspaceStore.getNoteById(id)),
+      );
+      const updates = new Map<string, Note>();
+      for (const note of loaded) {
+        if (note) updates.set(note.id, note);
+      }
+      if (updates.size > 0 && get().isUnlocked) {
+        set((state) => ({
+          notes: state.notes.map((n) => updates.get(n.id) ?? n),
+        }));
+      }
+      return uniqueIds
+        .map((id) => updates.get(id) ?? byId.get(id))
+        .filter((n): n is Note => Boolean(n));
+    }
+    return uniqueIds
+      .map((id) => byId.get(id))
+      .filter((n): n is Note => Boolean(n));
+  },
+
   loadActiveNoteSidecars: async (noteId: string) => {
-    const [atts, revs, draft] = await Promise.all([
+    const existing = get().notes.find((n) => n.id === noteId);
+    const needsHydration = !existing || !existing.contentJson;
+    const [atts, revs, draft, hydratedNote] = await Promise.all([
       workspaceStore.getAttachmentsForNote(noteId),
       workspaceStore.getRevisionsForNote(noteId),
       workspaceStore.getDraftBuffer(noteId),
+      needsHydration ? workspaceStore.getNoteById(noteId) : Promise.resolve(null),
     ]);
     if (get().activeNoteId !== noteId || !get().isUnlocked) return;
+    if (hydratedNote) {
+      set((state) => ({
+        notes: state.notes.map((n) => (n.id === hydratedNote.id ? hydratedNote : n)),
+      }));
+    }
     set({ activeNoteAttachments: atts, activeNoteRevisions: revs });
 
-    const currentNote = get().notes.find((n) => n.id === noteId);
+    const currentNote = hydratedNote ?? get().notes.find((n) => n.id === noteId);
     if (draft && currentNote && draft.updatedAt > currentNote.updatedAt) {
       set({
         recoveredDraftBanner: `Recovered unsaved edits from interrupted session (${new Date(draft.updatedAt).toLocaleTimeString()}).`,
@@ -862,11 +932,14 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   },
 
   handleExportSingleMarkdown: async (note) => {
-    const atts = await workspaceStore.getAttachmentsForNote(note.id);
-    const md = tiptapJsonToMarkdown(note.contentJson, { attachments: atts });
+    const hydrated = note.contentJson
+      ? note
+      : ((await workspaceStore.getNoteById(note.id)) ?? note);
+    const atts = await workspaceStore.getAttachmentsForNote(hydrated.id);
+    const md = tiptapJsonToMarkdown(hydrated.contentJson, { attachments: atts });
     triggerFileDownload(
       md,
-      `${sanitizeFilename(note.title)}.md`,
+      `${sanitizeFilename(hydrated.title)}.md`,
       'text/markdown;charset=utf-8',
     );
   },
@@ -884,7 +957,10 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
 
   handleLinkMentionInNote: async (sourceNote, targetNote) => {
     try {
-      const doc = JSON.parse(sourceNote.contentJson) as {
+      const hydratedSource = sourceNote.contentJson
+        ? sourceNote
+        : ((await workspaceStore.getNoteById(sourceNote.id)) ?? sourceNote);
+      const doc = JSON.parse(hydratedSource.contentJson) as {
         type: string;
         content?: unknown[];
       };
