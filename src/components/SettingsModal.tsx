@@ -59,7 +59,7 @@ const NAV_ITEMS: Array<{ id: SettingsTab; label: string; icon: React.ReactNode }
   { id: 'general', label: 'General', icon: <Sliders className="h-4 w-4" /> },
   { id: 'appearance', label: 'Appearance', icon: <Sliders className="h-4 w-4" /> },
   { id: 'editor', label: 'Editor', icon: <FileText className="h-4 w-4" /> },
-  { id: 'speech', label: 'Speech', icon: <LuVolume2 className="h-4 w-4" /> },
+  { id: 'speech', label: 'Speech & Translate', icon: <LuVolume2 className="h-4 w-4" /> },
   { id: 'privacy', label: 'Privacy', icon: <Shield className="h-4 w-4" /> },
   { id: 'storage', label: 'Storage', icon: <HardDrive className="h-4 w-4" /> },
   { id: 'data', label: 'Data Management', icon: <Download className="h-4 w-4" /> },

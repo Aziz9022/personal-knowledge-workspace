@@ -43,6 +43,7 @@ import { EditorToolbar } from './EditorToolbar';
 import { WikiLinkPicker } from './WikiLinkPicker';
 import { PdfAttachmentsStrip } from './PdfAttachmentsStrip';
 import { useTtsStore } from '@/store/useTtsStore';
+import { useTranslateStore } from '@/store/useTranslateStore';
 
 export type { OutlineHeading };
 
@@ -80,6 +81,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
   } | null>(null);
   const [, setDocTick] = useState(0);
   const editorRef = useRef<ReturnType<typeof useEditor>>(null);
+  const lastSelectionRangeRef = useRef<{ from: number; to: number } | null>(null);
 
   const noteById = useMemo(
     () => new Map(allNotes.map((n) => [n.id, n])),
@@ -256,6 +258,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       },
       onSelectionUpdate({ editor: ed }) {
         const { from, to } = ed.state.selection;
+        lastSelectionRangeRef.current = from < to ? { from, to } : null;
         const selected =
           from < to ? ed.state.doc.textBetween(from, to, '\n').trim() : '';
         useTtsStore.getState().setSelectedTextSnapshot(selected);
@@ -267,10 +270,34 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
   editorRef.current = editor;
 
   useEffect(() => {
+    lastSelectionRangeRef.current = null;
+    useTranslateStore.getState().close();
     return () => {
       useTtsStore.getState().setSelectedTextSnapshot('');
     };
   }, [note.id]);
+
+  useEffect(() => {
+    if (!editor) return;
+    useTranslateStore.getState().setReplaceSelectionHandler((replacementText) => {
+      const current = editor.state.selection;
+      const range =
+        current.from < current.to
+          ? { from: current.from, to: current.to }
+          : lastSelectionRangeRef.current;
+      if (!range || range.from >= range.to) return false;
+      editor
+        .chain()
+        .focus()
+        .insertContentAt({ from: range.from, to: range.to }, replacementText)
+        .run();
+      lastSelectionRangeRef.current = null;
+      return true;
+    });
+    return () => {
+      useTranslateStore.getState().setReplaceSelectionHandler(null);
+    };
+  }, [editor]);
 
   useEffect(() => {
     if (!editor) return;

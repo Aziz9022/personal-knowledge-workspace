@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
   LuBookOpen,
-  LuFileText,
   LuInfo,
+  LuLanguages,
   LuPause,
   LuPlay,
   LuSettings2,
@@ -21,6 +21,8 @@ import {
 } from '@/lib/tts';
 import { useWorkspaceStore } from '@/store/useWorkspaceStore';
 import { type TtsScope, useTtsStore } from '@/store/useTtsStore';
+import { useTranslateStore } from '@/store/useTranslateStore';
+import { TranslationPanel } from './TranslationPanel';
 
 interface ReadAloudBarProps {
   activeNote: Note;
@@ -49,13 +51,22 @@ export const ReadAloudBar: React.FC<ReadAloudBarProps> = ({ activeNote }) => {
   const setPlaybackRate = useTtsStore((s) => s.setPlaybackRate);
   const clearError = useTtsStore((s) => s.clearError);
   const clearNotice = useTtsStore((s) => s.clearNotice);
-
-  const [selectedScope, setSelectedScope] = useState<'note' | 'section' | 'selection'>('note');
+  const translateOpen = useTranslateStore((s) => s.open);
+  const openAndTranslate = useTranslateStore((s) => s.openAndTranslate);
+  const closeTranslate = useTranslateStore((s) => s.close);
 
   const languages = useMemo(() => getConfiguredTtsLanguages(settings), [settings]);
+  const [selectedLangCode, setSelectedLangCode] = useState<string | null>(null);
+
+  const currentLangCfg: SpeechLanguageConfig = useMemo(() => {
+    if (selectedLangCode) {
+      const matched = languages.find((l) => l.lang === selectedLangCode);
+      if (matched) return matched;
+    }
+    return languages[0] ?? { lang: 'en-US', label: 'English' };
+  }, [languages, selectedLangCode]);
+
   const hasSelection = selectedTextSnapshot.trim().length > 0;
-  const effectiveScope: TtsScope =
-    selectedScope === 'selection' && !hasSelection ? 'note' : selectedScope;
 
   const activeSection = useMemo(
     () => sections.find((s) => s.id === activeNote.sectionId && s.deletedAt === null),
@@ -70,11 +81,11 @@ export const ReadAloudBar: React.FC<ReadAloudBarProps> = ({ activeNote }) => {
     [notes, activeNote.sectionId],
   );
 
-  const handleSpeakLanguage = (langCfg: SpeechLanguageConfig) => {
+  const playScope = (scope: TtsScope, langCfg: SpeechLanguageConfig = currentLangCfg) => {
     if (
       status !== 'idle' &&
-      activeLang === langCfg.lang &&
-      activeScope === effectiveScope
+      activeScope === scope &&
+      activeLang === langCfg.lang
     ) {
       togglePause();
       return;
@@ -83,12 +94,13 @@ export const ReadAloudBar: React.FC<ReadAloudBarProps> = ({ activeNote }) => {
     const rate = settings.ttsRate ?? 1;
     let items;
 
-    if (effectiveScope === 'selection' && hasSelection) {
+    if (scope === 'selection') {
+      if (!hasSelection) return;
       items = splitSpeechChunks(selectedTextSnapshot).map((text) => ({
         text,
         label: 'Selected text',
       }));
-    } else if (effectiveScope === 'section') {
+    } else if (scope === 'section') {
       items = buildSectionSpeechItems(
         activeSection?.name ?? 'Section',
         sectionNotes.length > 0 ? sectionNotes : [activeNote],
@@ -102,9 +114,15 @@ export const ReadAloudBar: React.FC<ReadAloudBarProps> = ({ activeNote }) => {
       label: langCfg.label,
       voiceUri: langCfg.voiceUri,
       rate,
-      scope: effectiveScope,
+      scope,
       items,
     });
+  };
+
+  const handleLanguageClick = (langCfg: SpeechLanguageConfig) => {
+    setSelectedLangCode(langCfg.lang);
+    const targetScope: TtsScope = activeScope ?? 'note';
+    playScope(targetScope, langCfg);
   };
 
   const handleCycleSpeed = () => {
@@ -115,56 +133,104 @@ export const ReadAloudBar: React.FC<ReadAloudBarProps> = ({ activeNote }) => {
 
   if (!supported) return null;
 
+  const isPlayingNote = status !== 'idle' && activeScope === 'note';
+  const isPlayingSection = status !== 'idle' && activeScope === 'section';
+  const isPlayingSelection = status !== 'idle' && activeScope === 'selection';
+
   return (
     <div className="no-print mt-2.5 space-y-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
-        <div
-          className="inline-flex items-center rounded-md border bg-muted/30 p-0.5 shrink-0"
-          role="group"
-          aria-label="Read aloud scope"
+        <button
+          type="button"
+          onClick={() => playScope('note')}
+          title={`Read entire note aloud (${currentLangCfg.label})`}
+          className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors shrink-0 ${
+            isPlayingNote
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'bg-primary/10 border-primary/30 text-primary hover:bg-primary/15'
+          }`}
         >
-          <button
-            type="button"
-            onClick={() => setSelectedScope('note')}
-            title="Read current note aloud"
-            className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
-              effectiveScope === 'note'
-                ? 'bg-background text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <LuFileText className="h-3 w-3" />
-            Note
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedScope('section')}
-            title={`Read all ${sectionNotes.length} notes in ${activeSection?.name ?? 'this section'}`}
-            className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
-              effectiveScope === 'section'
-                ? 'bg-background text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <LuBookOpen className="h-3 w-3" />
-            Section ({sectionNotes.length})
-          </button>
-          {hasSelection && (
+          {isPlayingNote && status === 'playing' ? (
+            <LuPause className="h-3.5 w-3.5" />
+          ) : (
+            <LuPlay className="h-3.5 w-3.5" />
+          )}
+          <span>{isPlayingNote && status === 'paused' ? 'Resume Note' : isPlayingNote ? 'Pause Note' : 'Play Note'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => playScope('section')}
+          title={`Read all ${sectionNotes.length} notes in ${activeSection?.name ?? 'this section'} (${currentLangCfg.label})`}
+          className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors shrink-0 ${
+            isPlayingSection
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'bg-background hover:bg-accent hover:text-accent-foreground'
+          }`}
+        >
+          {isPlayingSection && status === 'playing' ? (
+            <LuPause className="h-3.5 w-3.5" />
+          ) : (
+            <LuBookOpen className="h-3.5 w-3.5" />
+          )}
+          <span>
+            {isPlayingSection
+              ? status === 'paused'
+                ? 'Resume Section'
+                : 'Pause Section'
+              : `Play Section (${sectionNotes.length})`}
+          </span>
+        </button>
+
+        {hasSelection && (
+          <>
             <button
               type="button"
-              onClick={() => setSelectedScope('selection')}
-              title="Read selected text aloud"
-              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
-                effectiveScope === 'selection'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-primary hover:bg-primary/10'
+              onClick={() => playScope('selection')}
+              title={`Read selected text aloud (${currentLangCfg.label})`}
+              className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors shrink-0 ${
+                isPlayingSelection
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-primary/40 bg-background text-primary hover:bg-primary/10'
               }`}
             >
-              <LuTextSelect className="h-3 w-3" />
-              Selection
+              {isPlayingSelection && status === 'playing' ? (
+                <LuPause className="h-3.5 w-3.5" />
+              ) : (
+                <LuTextSelect className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {isPlayingSelection && status === 'playing'
+                  ? 'Pause Selection'
+                  : 'Read Selection'}
+              </span>
             </button>
-          )}
-        </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (translateOpen) {
+                  closeTranslate();
+                } else {
+                  void openAndTranslate({
+                    text: selectedTextSnapshot,
+                    targetLang: settings.translationTargetLang ?? 'de',
+                    allowOnlineFallback:
+                      settings.translationAllowOnlineFallback !== false,
+                  });
+                }
+              }}
+              title="Translate selected text"
+              className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors shrink-0 ${
+                translateOpen
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-primary/40 bg-background text-primary hover:bg-primary/10'
+              }`}
+            >
+              <LuLanguages className="h-3.5 w-3.5" />
+              <span>Translate</span>
+            </button>
+          </>
+        )}
 
         <span className="h-4 w-px bg-border shrink-0" aria-hidden="true" />
 
@@ -179,31 +245,23 @@ export const ReadAloudBar: React.FC<ReadAloudBarProps> = ({ activeNote }) => {
           </button>
         ) : (
           languages.map((langCfg) => {
-            const isActive =
-              status !== 'idle' &&
-              activeLang === langCfg.lang &&
-              activeScope === effectiveScope;
+            const isSelected = currentLangCfg.lang === langCfg.lang;
+            const isSpeakingThis = status !== 'idle' && activeLang === langCfg.lang;
             return (
               <button
                 key={langCfg.lang}
                 type="button"
-                onClick={() => handleSpeakLanguage(langCfg)}
-                title={`Read ${effectiveScope} aloud in ${langCfg.label} (${langCfg.lang})`}
+                onClick={() => handleLanguageClick(langCfg)}
+                title={`Read aloud in ${langCfg.label} (${langCfg.lang})`}
                 className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors shrink-0 ${
-                  isActive
+                  isSpeakingThis
                     ? 'border-primary bg-primary text-primary-foreground'
-                    : 'bg-background hover:bg-accent hover:text-accent-foreground'
+                    : isSelected
+                      ? 'border-primary/40 bg-accent text-accent-foreground'
+                      : 'bg-background text-muted-foreground hover:bg-accent hover:text-foreground'
                 }`}
               >
-                {isActive ? (
-                  status === 'playing' ? (
-                    <LuPause className="h-3 w-3" />
-                  ) : (
-                    <LuPlay className="h-3 w-3" />
-                  )
-                ) : (
-                  <LuVolume2 className="h-3.5 w-3.5" />
-                )}
+                <LuVolume2 className="h-3.5 w-3.5" />
                 <span>{langCfg.label}</span>
               </button>
             );
@@ -308,6 +366,8 @@ export const ReadAloudBar: React.FC<ReadAloudBarProps> = ({ activeNote }) => {
           </button>
         </div>
       )}
+
+      <TranslationPanel />
     </div>
   );
 };

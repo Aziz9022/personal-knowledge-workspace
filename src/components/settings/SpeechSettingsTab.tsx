@@ -1,5 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { LuCheck, LuInfo, LuPlay, LuPlus, LuSquare, LuTrash2, LuVolume2 } from 'react-icons/lu';
+import {
+  LuCheck,
+  LuCpu,
+  LuGlobe,
+  LuInfo,
+  LuLanguages,
+  LuPlay,
+  LuPlus,
+  LuSquare,
+  LuTrash2,
+  LuVolume2,
+} from 'react-icons/lu';
 import type { SpeechLanguageConfig, WorkspaceSettings } from '@/types/workspace';
 import {
   COMMON_SPEECH_LANGUAGES,
@@ -9,10 +20,15 @@ import {
   getVoicesForLang,
   normalizeLangCode,
 } from '@/lib/tts';
+import {
+  TRANSLATION_LANGUAGES,
+  hasChromeOnDeviceTranslator,
+} from '@/lib/translate';
 import { useTtsStore } from '@/store/useTtsStore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
 import { SettingRow } from './SettingsShared';
 
 interface SpeechSettingsTabProps {
@@ -121,7 +137,7 @@ export const SpeechSettingsTab: React.FC<SpeechSettingsTabProps> = ({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 pr-10 sm:pr-0">
-        <h3 className="text-base font-semibold">Speech &amp; Languages</h3>
+        <h3 className="text-base font-semibold">Speech &amp; Translate</h3>
         <Badge variant="outline" className="text-[11px]">
           {voices.length} device {voices.length === 1 ? 'voice' : 'voices'} detected
         </Badge>
@@ -364,6 +380,63 @@ export const SpeechSettingsTab: React.FC<SpeechSettingsTabProps> = ({
             or browser language settings and reopen this tab.
           </span>
         </div>
+      </div>
+
+      <div className="border-t pt-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <LuLanguages className="h-4 w-4 text-primary" />
+            <h4 className="text-sm font-semibold">Select-to-Translate</h4>
+          </div>
+          {hasChromeOnDeviceTranslator() ? (
+            <Badge variant="secondary" className="text-[10px] gap-1 font-normal">
+              <LuCpu className="h-3 w-3" />
+              On-device AI ready
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="text-[10px] gap-1 font-normal">
+              <LuGlobe className="h-3 w-3" />
+              Uses online fallback
+            </Badge>
+          )}
+        </div>
+
+        <SettingRow
+          label="Default target language"
+          description="Language used when you highlight text and click Translate."
+        >
+          <select
+            value={settings.translationTargetLang ?? 'de'}
+            onChange={(e) =>
+              void onUpdateSettings({
+                ...settings,
+                translationTargetLang: e.target.value,
+              })
+            }
+            className="h-9 sm:h-8 w-full sm:w-auto rounded border bg-background px-2 text-xs"
+          >
+            {TRANSLATION_LANGUAGES.map((lang) => (
+              <option key={lang.code} value={lang.code}>
+                {lang.label}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+
+        <SettingRow
+          label="Online translation fallback"
+          description="Tries Chrome's offline Translator first; if unavailable, sends only the highlighted snippet over HTTPS to the free translation service."
+        >
+          <Switch
+            checked={settings.translationAllowOnlineFallback !== false}
+            onCheckedChange={(checked) =>
+              void onUpdateSettings({
+                ...settings,
+                translationAllowOnlineFallback: checked,
+              })
+            }
+          />
+        </SettingRow>
       </div>
     </div>
   );

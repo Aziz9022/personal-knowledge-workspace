@@ -134,6 +134,8 @@ export interface WorkspaceSettings {
   googleDriveClientId?: string;
   ttsLanguages?: SpeechLanguageConfig[];
   ttsRate?: number;
+  translationTargetLang?: string;
+  translationAllowOnlineFallback?: boolean;
   deviceId: string;
 }
 

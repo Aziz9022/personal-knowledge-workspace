@@ -165,6 +165,8 @@ export function getDefaultSettings(): WorkspaceSettings {
     googleDriveClientId: '',
     ttsLanguages: [{ lang: 'en-US', label: 'English' }],
     ttsRate: 1,
+    translationTargetLang: 'de',
+    translationAllowOnlineFallback: true,
     deviceId: generateId(),
   };
 }
