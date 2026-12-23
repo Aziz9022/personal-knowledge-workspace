@@ -70,6 +70,7 @@ export interface WorkspaceStoreState {
   saveStatus: SaveStatus;
   tagInput: string;
   showMoveMenu: boolean;
+  noteToolsOpen: boolean;
 
   // Banners & Alerts
   lastBackupAt: number | null;
@@ -208,6 +209,7 @@ export interface WorkspaceStoreState {
   setHeadings: (headings: OutlineHeading[]) => void;
   setTagInput: (value: string) => void;
   setShowMoveMenu: (open: boolean | ((prev: boolean) => boolean)) => void;
+  setNoteToolsOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
   setBackupBannerDismissed: (dismissed: boolean) => void;
   setQuotaWarning: (warning: string | null) => void;
   setConcurrentConflictNoteId: (id: string | null) => void;
@@ -248,6 +250,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   saveStatus: 'idle',
   tagInput: '',
   showMoveMenu: false,
+  noteToolsOpen: false,
 
   lastBackupAt: null,
   backupBannerDismissed: false,
@@ -313,6 +316,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
       saveStatus: 'idle',
       tagInput: '',
       showMoveMenu: false,
+      noteToolsOpen: false,
       concurrentConflictNoteId: null,
       recoveredDraftBanner: null,
       quotaWarning: null,
@@ -1232,6 +1236,10 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   setShowMoveMenu: (open) =>
     set((state) => ({
       showMoveMenu: typeof open === 'function' ? open(state.showMoveMenu) : open,
+    })),
+  setNoteToolsOpen: (open) =>
+    set((state) => ({
+      noteToolsOpen: typeof open === 'function' ? open(state.noteToolsOpen) : open,
     })),
   setBackupBannerDismissed: (backupBannerDismissed) => set({ backupBannerDismissed }),
   setQuotaWarning: (quotaWarning) => set({ quotaWarning }),

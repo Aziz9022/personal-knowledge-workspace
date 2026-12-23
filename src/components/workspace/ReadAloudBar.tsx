@@ -138,7 +138,7 @@ export const ReadAloudBar: React.FC<ReadAloudBarProps> = ({ activeNote }) => {
   const isPlayingSelection = status !== 'idle' && activeScope === 'selection';
 
   return (
-    <div className="no-print mt-2.5 space-y-1.5">
+    <div className="no-print space-y-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
