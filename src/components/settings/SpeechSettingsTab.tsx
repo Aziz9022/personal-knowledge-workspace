@@ -424,8 +424,8 @@ export const SpeechSettingsTab: React.FC<SpeechSettingsTabProps> = ({
         </SettingRow>
 
         <SettingRow
-          label="Online translation fallback"
-          description="Tries Chrome's offline Translator first; if unavailable, sends only the highlighted snippet over HTTPS to the free translation service."
+          label="Online translation & dictionary lookup"
+          description="Tries Chrome's offline Translator first; when enabled, allows sending selected snippets for translation and single words for definitions & synonyms."
         >
           <Switch
             checked={settings.translationAllowOnlineFallback !== false}

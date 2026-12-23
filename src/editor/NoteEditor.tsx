@@ -44,6 +44,12 @@ import { WikiLinkPicker } from './WikiLinkPicker';
 import { PdfAttachmentsStrip } from './PdfAttachmentsStrip';
 import { useTtsStore } from '@/store/useTtsStore';
 import { useTranslateStore } from '@/store/useTranslateStore';
+import { useDictionaryStore } from '@/store/useDictionaryStore';
+import { useWorkspaceStore } from '@/store/useWorkspaceStore';
+import {
+  SelectionContextMenu,
+  type SelectionMenuAnchor,
+} from './SelectionContextMenu';
 
 export type { OutlineHeading };
 
@@ -80,8 +86,15 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
     selectedIndex: number;
   } | null>(null);
   const [, setDocTick] = useState(0);
+  const [selectionAnchor, setSelectionAnchor] =
+    useState<SelectionMenuAnchor | null>(null);
+  const [offlineAlert, setOfflineAlert] = useState<string | null>(null);
   const editorRef = useRef<ReturnType<typeof useEditor>>(null);
   const lastSelectionRangeRef = useRef<{ from: number; to: number } | null>(null);
+
+  const readerMode = useWorkspaceStore((s) => s.readerMode);
+  const readerFont = useWorkspaceStore((s) => s.readerFont);
+  const readerSize = useWorkspaceStore((s) => s.readerSize);
 
   const noteById = useMemo(
     () => new Map(allNotes.map((n) => [n.id, n])),
@@ -135,7 +148,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       }),
       CustomCodeBlock,
       Underline,
-      Highlight.configure({ multicolor: false }),
+      Highlight.configure({ multicolor: true }),
       TextStyle,
       Color,
       TaskList,
@@ -167,10 +180,19 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
     [],
   );
 
+  const initialDoc = useMemo(() => {
+    try {
+      return JSON.parse(note.contentJson) as Record<string, unknown>;
+    } catch {
+      return { type: 'doc', content: [{ type: 'paragraph' }] };
+    }
+  }, [note.id]);
+
   const editor = useEditor(
     {
       extensions,
-      content: { type: 'doc', content: [{ type: 'paragraph' }] },
+      editable: !readerMode,
+      content: initialDoc,
       editorProps: {
         attributes: {
           spellcheck: settings.spellcheck ? 'true' : 'false',
@@ -262,6 +284,9 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
         const selected =
           from < to ? ed.state.doc.textBetween(from, to, '\n').trim() : '';
         useTtsStore.getState().setSelectedTextSnapshot(selected);
+        if (!selected) {
+          setSelectionAnchor(null);
+        }
       },
     },
     [note.id],
@@ -270,8 +295,20 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
   editorRef.current = editor;
 
   useEffect(() => {
+    if (!editor) return;
+    const targetEditable = !readerMode;
+    if (editor.isEditable !== targetEditable) {
+      editor.setEditable(targetEditable, false);
+    }
+    setSelectionAnchor(null);
+  }, [editor, readerMode]);
+
+  useEffect(() => {
     lastSelectionRangeRef.current = null;
+    setSelectionAnchor(null);
+    setOfflineAlert(null);
     useTranslateStore.getState().close();
+    useDictionaryStore.getState().close();
     return () => {
       useTtsStore.getState().setSelectedTextSnapshot('');
     };
@@ -457,22 +494,105 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
     (a) => a.deletedAt === null && a.mimeType === 'application/pdf',
   );
 
+  const openSelectionMenu = useCallback(
+    (expandDropdown: boolean, pointerCoords?: { x: number; y: number }) => {
+      if (!editor) return;
+      const { from, to } = editor.state.selection;
+      if (from >= to) {
+        setSelectionAnchor(null);
+        return;
+      }
+      const selected = editor.state.doc.textBetween(from, to, '\n').trim();
+      if (!selected) {
+        setSelectionAnchor(null);
+        return;
+      }
+      try {
+        const start = editor.view.coordsAtPos(from);
+        const end = editor.view.coordsAtPos(to);
+        setSelectionAnchor({
+          x: pointerCoords ? pointerCoords.x : (start.left + end.right) / 2,
+          yTop: pointerCoords ? pointerCoords.y : Math.min(start.top, end.top),
+          yBottom: pointerCoords ? pointerCoords.y : Math.max(start.bottom, end.bottom),
+          selectedText: selected,
+          initialExpanded: expandDropdown,
+        });
+      } catch {
+        // Ignore out-of-range coord errors
+      }
+    },
+    [editor],
+  );
+
+  const proseColumnClass = readerMode
+    ? `max-w-2xl ${readerFont === 'serif' ? 'font-serif' : ''} ${
+        readerSize === 'xl'
+          ? 'prose-xl leading-relaxed'
+          : readerSize === 'lg'
+            ? 'prose-lg leading-relaxed'
+            : 'prose-base leading-relaxed'
+      }`
+    : settings.editorWidth === 'narrow'
+      ? 'max-w-[670px]'
+      : settings.editorWidth === 'wide'
+        ? 'max-w-5xl'
+        : 'max-w-3xl';
+
   return (
     <WorkspaceEditorProvider
       value={{ notes: allNotes, resolveNoteByIdOrTitle, onNavigateToNote }}
     >
       <div className="flex flex-col h-full">
-        <EditorToolbar
-          editor={editor}
-          wikiLinkOpen={Boolean(wikiPicker?.open)}
-          onToggleWikiLink={handleToggleWikiLink}
-          onSetHyperlink={setHyperlink}
-          onPickImages={handleImageFiles}
-          onPickPdf={handleAttachPdf}
-        />
+        {!readerMode && (
+          <EditorToolbar
+            editor={editor}
+            wikiLinkOpen={Boolean(wikiPicker?.open)}
+            onToggleWikiLink={handleToggleWikiLink}
+            onSetHyperlink={setHyperlink}
+            onPickImages={handleImageFiles}
+            onPickPdf={handleAttachPdf}
+          />
+        )}
+
+        {offlineAlert && (
+          <div
+            role="alert"
+            className="no-print mx-auto mt-2 w-full max-w-3xl px-4 sm:px-8"
+          >
+            <div className="flex items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs text-destructive">
+              <span>{offlineAlert}</span>
+              <button
+                type="button"
+                onClick={() => setOfflineAlert(null)}
+                className="font-medium hover:underline"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
 
         <div
           className="relative flex-1 overflow-y-auto px-4 py-5 sm:px-8"
+          onScroll={() => {
+            if (selectionAnchor) setSelectionAnchor(null);
+          }}
+          onMouseUp={() => {
+            window.requestAnimationFrame(() => openSelectionMenu(false));
+          }}
+          onKeyUp={(e) => {
+            if (e.shiftKey || e.key === 'Shift') {
+              window.requestAnimationFrame(() => openSelectionMenu(false));
+            }
+          }}
+          onContextMenu={(e) => {
+            if (!editor) return;
+            const { from, to } = editor.state.selection;
+            if (from < to) {
+              e.preventDefault();
+              openSelectionMenu(true, { x: e.clientX, y: e.clientY });
+            }
+          }}
           onKeyDown={(e) => {
             if (!wikiPicker?.open) return;
             if (e.key === 'ArrowDown') {
@@ -503,15 +623,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
             }
           }}
         >
-          <div
-            className={`mx-auto ${
-              settings.editorWidth === 'narrow'
-                ? 'max-w-[670px]'
-                : settings.editorWidth === 'wide'
-                  ? 'max-w-5xl'
-                  : 'max-w-3xl'
-            }`}
-          >
+          <div className={`mx-auto ${proseColumnClass}`}>
             <EditorContent editor={editor} />
 
             {wikiPicker?.open && (
@@ -530,16 +642,28 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
           </div>
         </div>
 
-        <div className="no-print flex items-center justify-between border-t bg-muted/20 px-4 py-1.5 text-xs text-muted-foreground">
-          <div className="flex items-center gap-4">
-            <span>{words} words</span>
-            <span>{chars} characters</span>
-            <span>{readingMins === 0 ? '< 1' : readingMins} min read</span>
+        <SelectionContextMenu
+          editor={editor}
+          noteTitle={note.title}
+          readerMode={readerMode}
+          anchor={selectionAnchor}
+          onClose={() => setSelectionAnchor(null)}
+          onCreateWikiLink={handleToggleWikiLink}
+          onOfflineAlert={(msg) => setOfflineAlert(msg)}
+        />
+
+        {!readerMode && (
+          <div className="no-print flex items-center justify-between border-t bg-muted/20 px-4 py-1.5 text-xs text-muted-foreground">
+            <div className="flex items-center gap-4">
+              <span>{words} words</span>
+              <span>{chars} characters</span>
+              <span>{readingMins === 0 ? '< 1' : readingMins} min read</span>
+            </div>
+            <span className="hidden sm:inline">
+              Shortcuts: # Heading · **Bold** · `Code` · $Math$ · [[Link]]
+            </span>
           </div>
-          <span className="hidden sm:inline">
-            Shortcuts: # Heading · **Bold** · `Code` · $Math$ · [[Link]]
-          </span>
-        </div>
+        )}
       </div>
     </WorkspaceEditorProvider>
   );

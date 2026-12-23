@@ -16,7 +16,9 @@ import { TopNavBar } from '@/components/workspace/TopNavBar';
 import { OpenTabsBar } from '@/components/workspace/OpenTabsBar';
 import { WorkspaceBanners } from '@/components/workspace/WorkspaceBanners';
 import { NoteHeader } from '@/components/workspace/NoteHeader';
+import { QuoteCardModal } from '@/components/workspace/QuoteCardModal';
 import { Button } from '@/components/ui/button';
+import { useQuoteCardStore } from '@/store/useQuoteCardStore';
 
 export function App() {
   const booting = useWorkspaceStore((s) => s.booting);
@@ -40,6 +42,7 @@ export function App() {
   const saveStatus = useWorkspaceStore((s) => s.saveStatus);
   const tagInput = useWorkspaceStore((s) => s.tagInput);
   const showMoveMenu = useWorkspaceStore((s) => s.showMoveMenu);
+  const readerMode = useWorkspaceStore((s) => s.readerMode);
   const lastBackupAt = useWorkspaceStore((s) => s.lastBackupAt);
   const backupBannerDismissed = useWorkspaceStore((s) => s.backupBannerDismissed);
   const quotaWarning = useWorkspaceStore((s) => s.quotaWarning);
@@ -140,8 +143,20 @@ export function App() {
   useEffect(() => {
     if (!isUnlocked) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
       const s = useWorkspaceStore.getState();
+      if (
+        e.key === 'Escape' &&
+        s.readerMode &&
+        !s.searchOpen &&
+        !s.settingsOpen &&
+        !s.templatesOpen &&
+        !s.recycleBinOpen &&
+        !useQuoteCardStore.getState().open
+      ) {
+        s.setReaderMode(false);
+        return;
+      }
+      if (!(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();
       if (key === 'k') {
         e.preventDefault();
@@ -353,11 +368,13 @@ export function App() {
     />
   ) : null;
 
+  const isBookReading = readerMode && Boolean(activeNote);
+
   return (
     <div
       className={`flex h-[100dvh] w-screen overflow-hidden bg-background text-foreground ${uiSizeClass}`}
     >
-      {sidebarOpen && !settings.distractionFree && (
+      {sidebarOpen && !settings.distractionFree && !isBookReading && (
         <div
           className="no-print hidden md:flex h-full shrink-0 relative border-r"
           style={{ width: settings.sidebarWidth }}
@@ -373,7 +390,7 @@ export function App() {
         </div>
       )}
 
-      {mobileDrawerOpen && (
+      {mobileDrawerOpen && !isBookReading && (
         <div className="no-print fixed inset-0 z-50 flex md:hidden">
           <div
             className="fixed inset-0 bg-black/50"
@@ -389,36 +406,40 @@ export function App() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col h-full">
-        <TopNavBar
-          activeNote={activeNote}
-          activeSection={activeSection}
-          activeSubsection={activeSubsection}
-          sections={sections}
-          subsections={subsections}
-          saveStatus={saveStatus}
-          rightPanelOpen={rightPanelOpen}
-          showMoveMenu={showMoveMenu}
-          onOpenMobileDrawer={() => store.setMobileDrawerOpen(true)}
-          onToggleSidebar={() => store.setSidebarOpen((v) => !v)}
-          onToggleRightPanel={() => store.setRightPanelOpen((v) => !v)}
-          onToggleMoveMenu={() => store.setShowMoveMenu((v) => !v)}
-          onRetrySave={(n) => void store.persistNoteNow(n, true)}
-          onTogglePin={() => void store.handleTogglePinActiveNote()}
-          onToggleFavorite={() => void store.handleToggleFavoriteActiveNote()}
-          onMoveNote={(secId, subId) => void store.handleMoveActiveNote(secId, subId)}
-          onDuplicateNote={() => void store.handleDuplicateActiveNote()}
-          onExportMarkdown={(n) => void store.handleExportSingleMarkdown(n)}
-          onPrintNote={() => window.print()}
-          onDeleteNote={() => void store.handleDeleteActiveNote()}
-        />
+        {!isBookReading && (
+          <>
+            <TopNavBar
+              activeNote={activeNote}
+              activeSection={activeSection}
+              activeSubsection={activeSubsection}
+              sections={sections}
+              subsections={subsections}
+              saveStatus={saveStatus}
+              rightPanelOpen={rightPanelOpen}
+              showMoveMenu={showMoveMenu}
+              onOpenMobileDrawer={() => store.setMobileDrawerOpen(true)}
+              onToggleSidebar={() => store.setSidebarOpen((v) => !v)}
+              onToggleRightPanel={() => store.setRightPanelOpen((v) => !v)}
+              onToggleMoveMenu={() => store.setShowMoveMenu((v) => !v)}
+              onRetrySave={(n) => void store.persistNoteNow(n, true)}
+              onTogglePin={() => void store.handleTogglePinActiveNote()}
+              onToggleFavorite={() => void store.handleToggleFavoriteActiveNote()}
+              onMoveNote={(secId, subId) => void store.handleMoveActiveNote(secId, subId)}
+              onDuplicateNote={() => void store.handleDuplicateActiveNote()}
+              onExportMarkdown={(n) => void store.handleExportSingleMarkdown(n)}
+              onPrintNote={() => window.print()}
+              onDeleteNote={() => void store.handleDeleteActiveNote()}
+            />
 
-        <OpenTabsBar
-          openTabIds={openTabIds}
-          activeNoteId={activeNoteId}
-          notes={notes}
-          onSelectNote={store.selectNote}
-          onCloseTab={store.closeTab}
-        />
+            <OpenTabsBar
+              openTabIds={openTabIds}
+              activeNoteId={activeNoteId}
+              notes={notes}
+              onSelectNote={store.selectNote}
+              onCloseTab={store.closeTab}
+            />
+          </>
+        )}
 
         <WorkspaceBanners
           showBackupReminder={showBackupReminder}
@@ -501,7 +522,10 @@ export function App() {
             )}
           </main>
 
-          {rightPanelOpen && rightPanelElement && !settings.distractionFree && (
+          {rightPanelOpen &&
+            rightPanelElement &&
+            !settings.distractionFree &&
+            !isBookReading && (
             <div className="hidden lg:flex h-full">{rightPanelElement}</div>
           )}
 
@@ -591,6 +615,8 @@ export function App() {
         onPermanentDeleteNote={store.permanentlyDeleteNote}
         onEmptyRecycleBin={store.emptyRecycleBin}
       />
+
+      <QuoteCardModal />
     </div>
   );
 }

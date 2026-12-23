@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import {
+  LuBookA,
   LuBookOpen,
   LuInfo,
   LuLanguages,
   LuPause,
   LuPlay,
+  LuSearch,
   LuSettings2,
   LuSquare,
   LuTextSelect,
@@ -19,10 +21,13 @@ import {
   getConfiguredTtsLanguages,
   splitSpeechChunks,
 } from '@/lib/tts';
+import { launchGoogleSearch } from '@/lib/dictionary';
 import { useWorkspaceStore } from '@/store/useWorkspaceStore';
 import { type TtsScope, useTtsStore } from '@/store/useTtsStore';
 import { useTranslateStore } from '@/store/useTranslateStore';
+import { useDictionaryStore } from '@/store/useDictionaryStore';
 import { TranslationPanel } from './TranslationPanel';
+import { DictionaryPanel } from './DictionaryPanel';
 
 interface ReadAloudBarProps {
   activeNote: Note;
@@ -54,6 +59,10 @@ export const ReadAloudBar: React.FC<ReadAloudBarProps> = ({ activeNote }) => {
   const translateOpen = useTranslateStore((s) => s.open);
   const openAndTranslate = useTranslateStore((s) => s.openAndTranslate);
   const closeTranslate = useTranslateStore((s) => s.close);
+  const dictionaryOpen = useDictionaryStore((s) => s.open);
+  const lookupDictionary = useDictionaryStore((s) => s.lookup);
+  const closeDictionary = useDictionaryStore((s) => s.close);
+  const [searchError, setSearchError] = useState<string | null>(null);
 
   const languages = useMemo(() => getConfiguredTtsLanguages(settings), [settings]);
   const [selectedLangCode, setSelectedLangCode] = useState<string | null>(null);
@@ -211,6 +220,7 @@ export const ReadAloudBar: React.FC<ReadAloudBarProps> = ({ activeNote }) => {
                 if (translateOpen) {
                   closeTranslate();
                 } else {
+                  closeDictionary();
                   void openAndTranslate({
                     text: selectedTextSnapshot,
                     targetLang: settings.translationTargetLang ?? 'de',
@@ -228,6 +238,41 @@ export const ReadAloudBar: React.FC<ReadAloudBarProps> = ({ activeNote }) => {
             >
               <LuLanguages className="h-3.5 w-3.5" />
               <span>Translate</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (dictionaryOpen) {
+                  closeDictionary();
+                } else {
+                  closeTranslate();
+                  void lookupDictionary(
+                    selectedTextSnapshot,
+                    settings.translationAllowOnlineFallback !== false,
+                  );
+                }
+              }}
+              title="Look up word definition & synonyms"
+              className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors shrink-0 ${
+                dictionaryOpen
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-primary/40 bg-background text-primary hover:bg-primary/10'
+              }`}
+            >
+              <LuBookA className="h-3.5 w-3.5" />
+              <span>Define</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const res = launchGoogleSearch(selectedTextSnapshot);
+                setSearchError(res.ok ? null : res.error);
+              }}
+              title="Search selected text on Google"
+              className="inline-flex h-7 items-center gap-1.5 rounded-md border border-primary/40 bg-background px-2.5 text-xs font-medium text-primary hover:bg-primary/10 transition-colors shrink-0"
+            >
+              <LuSearch className="h-3.5 w-3.5" />
+              <span>Search</span>
             </button>
           </>
         )}
@@ -367,7 +412,25 @@ export const ReadAloudBar: React.FC<ReadAloudBarProps> = ({ activeNote }) => {
         </div>
       )}
 
+      {searchError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive"
+        >
+          <span className="min-w-0 truncate">{searchError}</span>
+          <button
+            type="button"
+            onClick={() => setSearchError(null)}
+            aria-label="Dismiss search alert"
+            className="shrink-0 rounded p-0.5 hover:bg-destructive/20"
+          >
+            <LuX className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       <TranslationPanel />
+      <DictionaryPanel />
     </div>
   );
 };

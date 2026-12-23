@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { LuSearch } from 'react-icons/lu';
+import { launchFormulaGoogleSearch } from '@/lib/dictionary';
 import {
   FormulaCalculatorKeypad,
   useFormulaInputHelpers,
@@ -43,6 +45,7 @@ export const FormulaEditorPanel: React.FC<FormulaEditorPanelProps> = ({
   const [valB, setValB] = useState('b');
   const [valC, setValC] = useState('f(x)');
   const [valD, setValD] = useState('x');
+  const [searchError, setSearchError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -340,21 +343,45 @@ export const FormulaEditorPanel: React.FC<FormulaEditorPanelProps> = ({
         />
       )}
 
-      <div className="flex items-center justify-end gap-2 pt-1">
+      {searchError && (
+        <div
+          role="alert"
+          className="rounded border border-destructive/40 bg-destructive/10 px-2.5 py-1.5 text-[11px] text-destructive"
+        >
+          {searchError}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <button
           type="button"
-          onClick={onCancel}
-          className="rounded border px-3.5 py-2 sm:px-2.5 sm:py-1 text-xs hover:bg-accent"
+          onClick={() => {
+            const res = launchFormulaGoogleSearch(draft);
+            setSearchError(res.ok ? null : res.error);
+          }}
+          title="Search this formula on Google"
+          className="inline-flex items-center gap-1 rounded border px-3 py-2 sm:px-2.5 sm:py-1 text-xs hover:bg-accent"
         >
-          Cancel
+          <LuSearch className="h-3.5 w-3.5" />
+          <span>Search Google</span>
         </button>
-        <button
-          type="button"
-          onClick={onCommit}
-          className="rounded bg-primary px-4 py-2 sm:px-3 sm:py-1 text-xs text-primary-foreground"
-        >
-          Save Formula
-        </button>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded border px-3.5 py-2 sm:px-2.5 sm:py-1 text-xs hover:bg-accent"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onCommit}
+            className="rounded bg-primary px-4 py-2 sm:px-3 sm:py-1 text-xs text-primary-foreground"
+          >
+            Save Formula
+          </button>
+        </div>
       </div>
     </div>
   );

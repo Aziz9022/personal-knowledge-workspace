@@ -19,6 +19,8 @@ import { getBuiltInTemplates } from '@/lib/templates';
 import { WorkspaceSearchIndex } from '@/lib/search';
 import { useTtsStore } from '@/store/useTtsStore';
 import { useTranslateStore } from '@/store/useTranslateStore';
+import { useDictionaryStore } from '@/store/useDictionaryStore';
+import { useQuoteCardStore } from '@/store/useQuoteCardStore';
 import { TabSyncBroadcaster } from '@/lib/broadcast';
 import type { DriveBackupFileSummary, GoogleUserProfile } from '@/lib/gdrive';
 import {
@@ -71,6 +73,9 @@ export interface WorkspaceStoreState {
   tagInput: string;
   showMoveMenu: boolean;
   noteToolsOpen: boolean;
+  readerMode: boolean;
+  readerFont: 'serif' | 'sans';
+  readerSize: 'md' | 'lg' | 'xl';
 
   // Banners & Alerts
   lastBackupAt: number | null;
@@ -210,6 +215,9 @@ export interface WorkspaceStoreState {
   setTagInput: (value: string) => void;
   setShowMoveMenu: (open: boolean | ((prev: boolean) => boolean)) => void;
   setNoteToolsOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
+  setReaderMode: (open: boolean | ((prev: boolean) => boolean)) => void;
+  setReaderFont: (font: 'serif' | 'sans') => void;
+  setReaderSize: (size: 'md' | 'lg' | 'xl') => void;
   setBackupBannerDismissed: (dismissed: boolean) => void;
   setQuotaWarning: (warning: string | null) => void;
   setConcurrentConflictNoteId: (id: string | null) => void;
@@ -251,6 +259,9 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   tagInput: '',
   showMoveMenu: false,
   noteToolsOpen: false,
+  readerMode: false,
+  readerFont: 'serif',
+  readerSize: 'lg',
 
   lastBackupAt: null,
   backupBannerDismissed: false,
@@ -295,6 +306,8 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     pendingNote = null;
     useTtsStore.getState().stop();
     useTranslateStore.getState().close();
+    useDictionaryStore.getState().close();
+    useQuoteCardStore.getState().closeQuoteCard();
     workspaceStore.lock();
     workspaceSearchIndex.clear();
     broadcaster?.postWorkspaceLocked();
@@ -317,6 +330,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
       tagInput: '',
       showMoveMenu: false,
       noteToolsOpen: false,
+      readerMode: false,
       concurrentConflictNoteId: null,
       recoveredDraftBanner: null,
       quotaWarning: null,
@@ -1241,6 +1255,12 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     set((state) => ({
       noteToolsOpen: typeof open === 'function' ? open(state.noteToolsOpen) : open,
     })),
+  setReaderMode: (open) =>
+    set((state) => ({
+      readerMode: typeof open === 'function' ? open(state.readerMode) : open,
+    })),
+  setReaderFont: (readerFont) => set({ readerFont }),
+  setReaderSize: (readerSize) => set({ readerSize }),
   setBackupBannerDismissed: (backupBannerDismissed) => set({ backupBannerDismissed }),
   setQuotaWarning: (quotaWarning) => set({ quotaWarning }),
   setConcurrentConflictNoteId: (concurrentConflictNoteId) =>

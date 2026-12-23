@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import katex from 'katex';
+import { LuSearch } from 'react-icons/lu';
+import { launchFormulaGoogleSearch } from '@/lib/dictionary';
 import {
   consumeAutoOpenFormula,
   FormulaCalculatorKeypad,
@@ -16,6 +18,7 @@ export const MathInlineView: React.FC<NodeViewProps> = ({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(node.attrs.latex || ''));
   const [mode, setMode] = useState<'simple' | 'code'>('simple');
+  const [searchError, setSearchError] = useState<string | null>(null);
   const popoverRef = useRef<HTMLSpanElement>(null);
 
   const {
@@ -146,21 +149,44 @@ export const MathInlineView: React.FC<NodeViewProps> = ({
             />
           )}
 
-          <span className="flex items-center justify-end gap-2 pt-1">
+          {searchError && (
+            <span
+              role="alert"
+              className="rounded border border-destructive/40 bg-destructive/10 px-2 py-1 text-[11px] text-destructive"
+            >
+              {searchError}
+            </span>
+          )}
+
+          <span className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <button
               type="button"
-              onClick={cancel}
-              className="rounded border px-3 py-1.5 sm:px-2 sm:py-0.5 text-xs sm:text-[11px] hover:bg-accent"
+              onClick={() => {
+                const res = launchFormulaGoogleSearch(draft);
+                setSearchError(res.ok ? null : res.error);
+              }}
+              title="Search this formula on Google"
+              className="inline-flex items-center gap-1 rounded border px-2.5 py-1.5 sm:px-2 sm:py-0.5 text-xs sm:text-[11px] hover:bg-accent"
             >
-              Cancel
+              <LuSearch className="h-3 w-3" />
+              <span>Search Google</span>
             </button>
-            <button
-              type="button"
-              onClick={commit}
-              className="rounded bg-primary px-3.5 py-1.5 sm:px-2.5 sm:py-0.5 text-xs sm:text-[11px] text-primary-foreground"
-            >
-              Done
-            </button>
+            <span className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={cancel}
+                className="rounded border px-3 py-1.5 sm:px-2 sm:py-0.5 text-xs sm:text-[11px] hover:bg-accent"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={commit}
+                className="rounded bg-primary px-3.5 py-1.5 sm:px-2.5 sm:py-0.5 text-xs sm:text-[11px] text-primary-foreground"
+              >
+                Done
+              </button>
+            </span>
           </span>
         </span>
       )}
