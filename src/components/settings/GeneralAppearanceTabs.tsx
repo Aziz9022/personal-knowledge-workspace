@@ -246,12 +246,64 @@ export const EditorSettingsTab: React.FC<{
       </select>
     </SettingRow>
 
-    <SettingRow label="Spellcheck" description="Browser native spellchecking in editor.">
+    <SettingRow
+      label="Proofreading &amp; Auto-Correct"
+      description="Master switch for spellcheck, Grammarly browser extension, auto-correct, and grammar check. Turn off for zero automatic changes."
+    >
       <Switch
-        checked={settings.spellcheck}
-        onCheckedChange={(v) => void onUpdateSettings({ ...settings, spellcheck: v })}
+        aria-label="Proofreading and Auto-Correct"
+        checked={settings.proofreadingEnabled !== false}
+        onCheckedChange={(v) =>
+          void onUpdateSettings({
+            ...settings,
+            proofreadingEnabled: v,
+          })
+        }
       />
     </SettingRow>
+
+    {settings.proofreadingEnabled !== false && (
+      <div className="space-y-3 rounded-md border bg-muted/20 p-3">
+        <SettingRow
+          label="Browser spellcheck &amp; Grammarly"
+          description="Enables native spellcheck underlines and Grammarly extension attachment inside the editor."
+        >
+          <Switch
+            aria-label="Browser spellcheck and Grammarly"
+            checked={settings.spellcheck}
+            onCheckedChange={(v) =>
+              void onUpdateSettings({ ...settings, spellcheck: v })
+            }
+          />
+        </SettingRow>
+
+        <SettingRow
+          label="Smart auto-correct while typing"
+          description="Fixes common typos (e.g. teh → the, dont → don't, i → I) on Space; undo anytime with Ctrl+Z."
+        >
+          <Switch
+            aria-label="Smart auto-correct while typing"
+            checked={settings.autoCorrect !== false}
+            onCheckedChange={(v) =>
+              void onUpdateSettings({ ...settings, autoCorrect: v })
+            }
+          />
+        </SettingRow>
+
+        <SettingRow
+          label="Grammar &amp; punctuation checker"
+          description="Shows the Grammar check tool inside Tools &amp; selection menu (local rules + optional online LanguageTool)."
+        >
+          <Switch
+            aria-label="Grammar and punctuation checker"
+            checked={settings.grammarCheck !== false}
+            onCheckedChange={(v) =>
+              void onUpdateSettings({ ...settings, grammarCheck: v })
+            }
+          />
+        </SettingRow>
+      </div>
+    )}
 
     <SettingRow label="Auto-save interval" description="Debounce delay while typing.">
       <select
@@ -275,6 +327,7 @@ export const EditorSettingsTab: React.FC<{
       description="Hide sidebar & outline panels when focusing."
     >
       <Switch
+        aria-label="Distraction-free mode"
         checked={settings.distractionFree}
         onCheckedChange={(v) =>
           void onUpdateSettings({ ...settings, distractionFree: v })
@@ -287,6 +340,7 @@ export const EditorSettingsTab: React.FC<{
       description="Show Table of Contents / Links panel on startup."
     >
       <Switch
+        aria-label="Open outline panel by default"
         checked={settings.outlineDefaultOpen}
         onCheckedChange={(v) =>
           void onUpdateSettings({ ...settings, outlineDefaultOpen: v })

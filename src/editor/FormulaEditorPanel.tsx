@@ -196,7 +196,7 @@ export const FormulaEditorPanel: React.FC<FormulaEditorPanelProps> = ({
 
       {mode === 'simple' ? (
         <div className="space-y-3">
-          <div className="flex flex-nowrap overflow-x-auto scrollbar-none sm:flex-wrap gap-1.5 pb-0.5">
+          <div className="flex flex-wrap gap-1.5">
             {FORMULA_PRESETS.map(([k, label]) => (
               <button
                 key={k}

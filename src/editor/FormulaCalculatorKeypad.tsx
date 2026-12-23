@@ -2,15 +2,28 @@ import React, { useCallback, useRef } from 'react';
 import { Delete } from 'lucide-react';
 
 let pendingAutoOpenFormula = false;
+let pendingCancelRevertText: string | null = null;
 
-export function requestAutoOpenFormula(): void {
+export function requestAutoOpenFormula(cancelRevertText?: string): void {
   pendingAutoOpenFormula = true;
+  pendingCancelRevertText = cancelRevertText ?? null;
+}
+
+export function consumeAutoOpenFormulaDetails(): {
+  autoOpen: boolean;
+  revertText: string | null;
+} {
+  if (!pendingAutoOpenFormula) {
+    return { autoOpen: false, revertText: null };
+  }
+  const revertText = pendingCancelRevertText;
+  pendingAutoOpenFormula = false;
+  pendingCancelRevertText = null;
+  return { autoOpen: true, revertText };
 }
 
 export function consumeAutoOpenFormula(): boolean {
-  if (!pendingAutoOpenFormula) return false;
-  pendingAutoOpenFormula = false;
-  return true;
+  return consumeAutoOpenFormulaDetails().autoOpen;
 }
 
 export function useFormulaInputHelpers(

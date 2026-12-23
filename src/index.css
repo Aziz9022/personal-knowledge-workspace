@@ -72,6 +72,12 @@
   min-height: 360px;
 }
 
+.ProseMirror mark {
+  color: #18181b !important;
+  border-radius: 0.2em;
+  padding: 0.05em 0.15em;
+}
+
 .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;

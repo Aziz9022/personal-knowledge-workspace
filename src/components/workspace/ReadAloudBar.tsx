@@ -8,6 +8,7 @@ import {
   LuPlay,
   LuSearch,
   LuSettings2,
+  LuSpellCheck,
   LuSquare,
   LuTextSelect,
   LuVolume2,
@@ -26,8 +27,10 @@ import { useWorkspaceStore } from '@/store/useWorkspaceStore';
 import { type TtsScope, useTtsStore } from '@/store/useTtsStore';
 import { useTranslateStore } from '@/store/useTranslateStore';
 import { useDictionaryStore } from '@/store/useDictionaryStore';
+import { useGrammarStore } from '@/store/useGrammarStore';
 import { TranslationPanel } from './TranslationPanel';
 import { DictionaryPanel } from './DictionaryPanel';
+import { GrammarPanel } from './GrammarPanel';
 
 interface ReadAloudBarProps {
   activeNote: Note;
@@ -62,7 +65,12 @@ export const ReadAloudBar: React.FC<ReadAloudBarProps> = ({ activeNote }) => {
   const dictionaryOpen = useDictionaryStore((s) => s.open);
   const lookupDictionary = useDictionaryStore((s) => s.lookup);
   const closeDictionary = useDictionaryStore((s) => s.close);
+  const grammarOpen = useGrammarStore((s) => s.open);
+  const runGrammarCheck = useGrammarStore((s) => s.runCheck);
+  const closeGrammar = useGrammarStore((s) => s.close);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const grammarFeatureEnabled =
+    settings.proofreadingEnabled !== false && settings.grammarCheck !== false;
 
   const languages = useMemo(() => getConfiguredTtsLanguages(settings), [settings]);
   const [selectedLangCode, setSelectedLangCode] = useState<string | null>(null);
@@ -322,6 +330,34 @@ export const ReadAloudBar: React.FC<ReadAloudBarProps> = ({ activeNote }) => {
         >
           <LuSettings2 className="h-3.5 w-3.5" />
         </button>
+
+        {grammarFeatureEnabled && (
+          <button
+            type="button"
+            onClick={() => {
+              if (grammarOpen) {
+                closeGrammar();
+              } else {
+                closeTranslate();
+                closeDictionary();
+                void runGrammarCheck(
+                  activeNote.contentText,
+                  settings.translationAllowOnlineFallback !== false,
+                );
+              }
+            }}
+            title="Check note spelling, grammar & punctuation"
+            aria-label="Check grammar and spelling"
+            className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs font-medium transition-colors shrink-0 ${
+              grammarOpen
+                ? 'border-primary bg-primary text-primary-foreground'
+                : 'bg-background text-muted-foreground hover:bg-accent hover:text-foreground'
+            }`}
+          >
+            <LuSpellCheck className="h-3.5 w-3.5" />
+            <span>Grammar</span>
+          </button>
+        )}
       </div>
 
       {status !== 'idle' && (
@@ -431,6 +467,7 @@ export const ReadAloudBar: React.FC<ReadAloudBarProps> = ({ activeNote }) => {
 
       <TranslationPanel />
       <DictionaryPanel />
+      {grammarFeatureEnabled && <GrammarPanel noteText={activeNote.contentText} />}
     </div>
   );
 };

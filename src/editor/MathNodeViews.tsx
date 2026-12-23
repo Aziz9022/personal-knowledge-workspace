@@ -4,13 +4,15 @@ import katex from 'katex';
 import { LuSearch } from 'react-icons/lu';
 import { launchFormulaGoogleSearch } from '@/lib/dictionary';
 import {
-  consumeAutoOpenFormula,
+  consumeAutoOpenFormulaDetails,
   FormulaCalculatorKeypad,
   useFormulaInputHelpers,
 } from './FormulaCalculatorKeypad';
 import { FormulaEditorPanel } from './FormulaEditorPanel';
 
 export const MathInlineView: React.FC<NodeViewProps> = ({
+  editor,
+  getPos,
   node,
   updateAttributes,
   selected,
@@ -19,6 +21,7 @@ export const MathInlineView: React.FC<NodeViewProps> = ({
   const [draft, setDraft] = useState(String(node.attrs.latex || ''));
   const [mode, setMode] = useState<'simple' | 'code'>('simple');
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [revertOnCancel, setRevertOnCancel] = useState<string | null>(null);
   const popoverRef = useRef<HTMLSpanElement>(null);
 
   const {
@@ -30,8 +33,12 @@ export const MathInlineView: React.FC<NodeViewProps> = ({
   } = useFormulaInputHelpers(draft, setDraft);
 
   useEffect(() => {
-    if (consumeAutoOpenFormula()) {
+    const details = consumeAutoOpenFormulaDetails();
+    if (details.autoOpen) {
       setEditing(true);
+      if (details.revertText !== null) {
+        setRevertOnCancel(details.revertText);
+      }
     }
   }, []);
 
@@ -55,11 +62,26 @@ export const MathInlineView: React.FC<NodeViewProps> = ({
   });
 
   const commit = () => {
+    setRevertOnCancel(null);
     updateAttributes({ latex: draft.trim() || 'x' });
     setEditing(false);
   };
 
   const cancel = () => {
+    if (revertOnCancel !== null && typeof getPos === 'function') {
+      const pos = getPos();
+      if (typeof pos === 'number') {
+        const plain = revertOnCancel;
+        setRevertOnCancel(null);
+        setEditing(false);
+        editor
+          .chain()
+          .focus()
+          .insertContentAt({ from: pos, to: pos + node.nodeSize }, plain)
+          .run();
+        return;
+      }
+    }
     setDraft(String(node.attrs.latex || ''));
     setEditing(false);
   };
@@ -195,16 +217,23 @@ export const MathInlineView: React.FC<NodeViewProps> = ({
 };
 
 export const MathBlockView: React.FC<NodeViewProps> = ({
+  editor,
+  getPos,
   node,
   updateAttributes,
   selected,
 }) => {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(node.attrs.latex || ''));
+  const [revertOnCancel, setRevertOnCancel] = useState<string | null>(null);
 
   useEffect(() => {
-    if (consumeAutoOpenFormula()) {
+    const details = consumeAutoOpenFormulaDetails();
+    if (details.autoOpen) {
       setEditing(true);
+      if (details.revertText !== null) {
+        setRevertOnCancel(details.revertText);
+      }
     }
   }, []);
 
@@ -219,11 +248,26 @@ export const MathBlockView: React.FC<NodeViewProps> = ({
   });
 
   const commit = () => {
+    setRevertOnCancel(null);
     updateAttributes({ latex: draft.trim() || '0' });
     setEditing(false);
   };
 
   const cancel = () => {
+    if (revertOnCancel !== null && typeof getPos === 'function') {
+      const pos = getPos();
+      if (typeof pos === 'number') {
+        const plain = revertOnCancel;
+        setRevertOnCancel(null);
+        setEditing(false);
+        editor
+          .chain()
+          .focus()
+          .insertContentAt({ from: pos, to: pos + node.nodeSize }, plain)
+          .run();
+        return;
+      }
+    }
     setDraft(String(node.attrs.latex || ''));
     setEditing(false);
   };

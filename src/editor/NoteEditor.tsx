@@ -45,7 +45,9 @@ import { PdfAttachmentsStrip } from './PdfAttachmentsStrip';
 import { useTtsStore } from '@/store/useTtsStore';
 import { useTranslateStore } from '@/store/useTranslateStore';
 import { useDictionaryStore } from '@/store/useDictionaryStore';
+import { useGrammarStore } from '@/store/useGrammarStore';
 import { useWorkspaceStore } from '@/store/useWorkspaceStore';
+import { AutoCorrectExtension } from './autoCorrectExtension';
 import {
   SelectionContextMenu,
   type SelectionMenuAnchor,
@@ -91,6 +93,8 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
   const [offlineAlert, setOfflineAlert] = useState<string | null>(null);
   const editorRef = useRef<ReturnType<typeof useEditor>>(null);
   const lastSelectionRangeRef = useRef<{ from: number; to: number } | null>(null);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   const readerMode = useWorkspaceStore((s) => s.readerMode);
   const readerFont = useWorkspaceStore((s) => s.readerFont);
@@ -171,6 +175,11 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       }),
       CharacterCount,
       Typography,
+      AutoCorrectExtension.configure({
+        isEnabled: () =>
+          settingsRef.current.proofreadingEnabled !== false &&
+          settingsRef.current.autoCorrect !== false,
+      }),
       MathInline,
       MathBlock,
       CalloutBlock,
@@ -188,6 +197,9 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
     }
   }, [note.id]);
 
+  const spellcheckActive =
+    settings.proofreadingEnabled !== false && settings.spellcheck;
+
   const editor = useEditor(
     {
       extensions,
@@ -195,7 +207,14 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       content: initialDoc,
       editorProps: {
         attributes: {
-          spellcheck: settings.spellcheck ? 'true' : 'false',
+          spellcheck: spellcheckActive ? 'true' : 'false',
+          ...(spellcheckActive
+            ? { 'data-enable-grammarly': 'true' }
+            : {
+                'data-gramm': 'false',
+                'data-gramm_editor': 'false',
+                'data-enable-grammarly': 'false',
+              }),
           class: `prose prose-zinc dark:prose-invert max-w-none focus:outline-none ${
             settings.editorFontSize === 'sm'
               ? 'prose-sm'
@@ -296,6 +315,22 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
 
   useEffect(() => {
     if (!editor) return;
+    const dom = editor.view.dom as HTMLElement;
+    const active = settings.proofreadingEnabled !== false && settings.spellcheck;
+    dom.setAttribute('spellcheck', active ? 'true' : 'false');
+    if (active) {
+      dom.setAttribute('data-enable-grammarly', 'true');
+      dom.removeAttribute('data-gramm');
+      dom.removeAttribute('data-gramm_editor');
+    } else {
+      dom.setAttribute('data-gramm', 'false');
+      dom.setAttribute('data-gramm_editor', 'false');
+      dom.setAttribute('data-enable-grammarly', 'false');
+    }
+  }, [editor, settings.proofreadingEnabled, settings.spellcheck]);
+
+  useEffect(() => {
+    if (!editor) return;
     const targetEditable = !readerMode;
     if (editor.isEditable !== targetEditable) {
       editor.setEditable(targetEditable, false);
@@ -309,10 +344,75 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
     setOfflineAlert(null);
     useTranslateStore.getState().close();
     useDictionaryStore.getState().close();
+    useGrammarStore.getState().close();
     return () => {
       useTtsStore.getState().setSelectedTextSnapshot('');
     };
   }, [note.id]);
+
+  useEffect(() => {
+    if (!editor) return;
+    useGrammarStore.getState().setApplyHandler((issue, replacement) => {
+      const doc = editor.state.doc;
+      let cursor = 0;
+      let prevTextBlockSeen = false;
+      let found: { from: number; to: number } | null = null;
+
+      doc.descendants((node, pos) => {
+        if (found) return false;
+        if (node.isTextblock) {
+          if (prevTextBlockSeen) cursor += 1;
+          prevTextBlockSeen = true;
+          return true;
+        }
+        if (node.isText && node.text) {
+          const textLen = node.text.length;
+          const startOff = cursor;
+          const endOff = cursor + textLen;
+          if (issue.offset >= startOff && issue.offset + issue.length <= endOff) {
+            const localStart = issue.offset - startOff;
+            const from = pos + localStart;
+            const to = from + issue.length;
+            if (doc.textBetween(from, to, '\n') === issue.originalText) {
+              found = { from, to };
+              return false;
+            }
+          }
+          cursor = endOff;
+        }
+        return true;
+      });
+
+      // Fallback search across text nodes matching originalText closest to offset
+      if (!found && issue.originalText) {
+        doc.descendants((node, pos) => {
+          if (found) return false;
+          if (node.isText && node.text) {
+            const idx = node.text.indexOf(issue.originalText);
+            if (idx !== -1) {
+              found = {
+                from: pos + idx,
+                to: pos + idx + issue.originalText.length,
+              };
+              return false;
+            }
+          }
+          return true;
+        });
+      }
+
+      if (!found) return false;
+      editor
+        .chain()
+        .focus()
+        .insertContentAt(found, replacement)
+        .run();
+      return true;
+    });
+    return () => {
+      useGrammarStore.getState().setApplyHandler(null);
+    };
+  }, [editor]);
 
   useEffect(() => {
     if (!editor) return;

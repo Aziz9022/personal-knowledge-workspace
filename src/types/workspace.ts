@@ -123,6 +123,9 @@ export interface WorkspaceSettings {
   density: LayoutDensity;
   editorWidth: EditorWidthOption;
   spellcheck: boolean;
+  proofreadingEnabled?: boolean;
+  autoCorrect?: boolean;
+  grammarCheck?: boolean;
   autoSaveMs: number;
   distractionFree: boolean;
   outlineDefaultOpen: boolean;

@@ -14,6 +14,7 @@ import {
   LuLink2,
   LuQuote,
   LuSearch,
+  LuSpellCheck,
   LuStrikethrough,
   LuTerminal,
   LuUnderline,
@@ -28,6 +29,7 @@ import { useTtsStore } from '@/store/useTtsStore';
 import { useTranslateStore } from '@/store/useTranslateStore';
 import { useDictionaryStore } from '@/store/useDictionaryStore';
 import { useQuoteCardStore } from '@/store/useQuoteCardStore';
+import { useGrammarStore } from '@/store/useGrammarStore';
 
 export const HIGHLIGHT_COLORS = [
   { name: 'Yellow', color: '#fef08a' },
@@ -71,6 +73,7 @@ export const SelectionContextMenu: React.FC<SelectionContextMenuProps> = ({
   const lookupDictionary = useDictionaryStore((s) => s.lookup);
   const closeDictionary = useDictionaryStore((s) => s.close);
   const openQuoteCard = useQuoteCardStore((s) => s.openQuoteCard);
+  const runGrammarCheck = useGrammarStore((s) => s.runCheck);
 
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -94,8 +97,14 @@ export const SelectionContextMenu: React.FC<SelectionContextMenuProps> = ({
     const vh = window.innerHeight;
     const margin = 8;
 
+    const mainRect = editor.view.dom.closest('main')?.getBoundingClientRect();
+    const minLeft = mainRect ? Math.max(margin, mainRect.left + 4) : margin;
+    const maxLeft = mainRect
+      ? Math.min(vw - rect.width - margin, mainRect.right - rect.width - 4)
+      : vw - rect.width - margin;
+
     let left = anchor.x - rect.width / 2;
-    left = Math.max(margin, Math.min(left, vw - rect.width - margin));
+    left = Math.max(minLeft, Math.min(left, Math.max(minLeft, maxLeft)));
 
     const preferBelow = vw < 640 || anchor.yTop - rect.height - 10 < margin;
     let top = preferBelow ? anchor.yBottom + 10 : anchor.yTop - rect.height - 10;
@@ -185,6 +194,14 @@ export const SelectionContextMenu: React.FC<SelectionContextMenuProps> = ({
     onClose();
   };
 
+  const handleCheckGrammar = () => {
+    closeTranslate();
+    closeDictionary();
+    const noteText = editor.getText({ blockSeparator: '\n' });
+    void runGrammarCheck(noteText, settings.translationAllowOnlineFallback !== false);
+    onClose();
+  };
+
   const handleShareQuote = () => {
     openQuoteCard(text, noteTitle);
     onClose();
@@ -195,7 +212,7 @@ export const SelectionContextMenu: React.FC<SelectionContextMenuProps> = ({
       .replace(/^\$\$|\$\$$/g, '')
       .replace(/^\$|\$$/g, '')
       .trim();
-    requestAutoOpenFormula();
+    requestAutoOpenFormula(text);
     editor
       .chain()
       .focus()
@@ -358,6 +375,14 @@ export const SelectionContextMenu: React.FC<SelectionContextMenuProps> = ({
                 label="Translate"
                 onClick={handleTranslate}
               />
+              {settings.proofreadingEnabled !== false &&
+                settings.grammarCheck !== false && (
+                  <MenuAction
+                    icon={<LuSpellCheck className="h-3.5 w-3.5" />}
+                    label="Check Grammar & Spelling"
+                    onClick={handleCheckGrammar}
+                  />
+                )}
             </>
           )}
           <MenuAction

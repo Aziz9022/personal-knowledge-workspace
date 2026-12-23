@@ -21,6 +21,7 @@ import { useTtsStore } from '@/store/useTtsStore';
 import { useTranslateStore } from '@/store/useTranslateStore';
 import { useDictionaryStore } from '@/store/useDictionaryStore';
 import { useQuoteCardStore } from '@/store/useQuoteCardStore';
+import { useGrammarStore } from '@/store/useGrammarStore';
 import { TabSyncBroadcaster } from '@/lib/broadcast';
 import type { DriveBackupFileSummary, GoogleUserProfile } from '@/lib/gdrive';
 import {
@@ -308,6 +309,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     useTranslateStore.getState().close();
     useDictionaryStore.getState().close();
     useQuoteCardStore.getState().closeQuoteCard();
+    useGrammarStore.getState().close();
     workspaceStore.lock();
     workspaceSearchIndex.clear();
     broadcaster?.postWorkspaceLocked();

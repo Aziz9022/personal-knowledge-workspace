@@ -13,10 +13,12 @@ import { useWorkspaceStore } from '@/store/useWorkspaceStore';
 import { useTtsStore } from '@/store/useTtsStore';
 import { useTranslateStore } from '@/store/useTranslateStore';
 import { useDictionaryStore } from '@/store/useDictionaryStore';
+import { useGrammarStore } from '@/store/useGrammarStore';
 import { Badge } from '@/components/ui/badge';
 import { ReadAloudBar } from './ReadAloudBar';
 import { TranslationPanel } from './TranslationPanel';
 import { DictionaryPanel } from './DictionaryPanel';
+import { GrammarPanel } from './GrammarPanel';
 import { ReaderHeaderBar } from './ReaderHeaderBar';
 
 interface NoteHeaderProps {
@@ -38,6 +40,7 @@ export const NoteHeader: React.FC<NoteHeaderProps> = ({
   onChangeTagInput,
   onSubmitTag,
 }) => {
+  const settings = useWorkspaceStore((s) => s.settings);
   const noteToolsOpen = useWorkspaceStore((s) => s.noteToolsOpen);
   const setNoteToolsOpen = useWorkspaceStore((s) => s.setNoteToolsOpen);
   const readerMode = useWorkspaceStore((s) => s.readerMode);
@@ -50,6 +53,9 @@ export const NoteHeader: React.FC<NoteHeaderProps> = ({
 
   const translateOpen = useTranslateStore((s) => s.open);
   const dictionaryOpen = useDictionaryStore((s) => s.open);
+  const grammarOpen = useGrammarStore((s) => s.open);
+  const grammarEnabled =
+    settings.proofreadingEnabled !== false && settings.grammarCheck !== false;
 
   if (readerMode) {
     return (
@@ -216,6 +222,12 @@ export const NoteHeader: React.FC<NoteHeaderProps> = ({
       {!noteToolsOpen && dictionaryOpen && (
         <div className="no-print mt-2.5">
           <DictionaryPanel />
+        </div>
+      )}
+
+      {!noteToolsOpen && grammarOpen && grammarEnabled && (
+        <div className="no-print mt-2.5">
+          <GrammarPanel noteText={note.contentText} />
         </div>
       )}
     </div>
