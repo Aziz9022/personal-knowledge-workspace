@@ -160,6 +160,7 @@ export function getDefaultSettings(): WorkspaceSettings {
     proofreadingEnabled: true,
     autoCorrect: true,
     grammarCheck: true,
+    bigWordAutocomplete: true,
     autoSaveMs: 900,
     distractionFree: false,
     outlineDefaultOpen: false,

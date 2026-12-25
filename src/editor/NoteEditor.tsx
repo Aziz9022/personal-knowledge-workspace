@@ -47,7 +47,12 @@ import { useTranslateStore } from '@/store/useTranslateStore';
 import { useDictionaryStore } from '@/store/useDictionaryStore';
 import { useGrammarStore } from '@/store/useGrammarStore';
 import { useWorkspaceStore } from '@/store/useWorkspaceStore';
+import { extractBigWordsFromText } from '@/lib/autocomplete';
 import { AutoCorrectExtension } from './autoCorrectExtension';
+import {
+  BigWordAutocompleteExtension,
+  type AutocompletePopupState,
+} from './bigWordAutocompleteExtension';
 import {
   SelectionContextMenu,
   type SelectionMenuAnchor,
@@ -90,9 +95,12 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
   const [, setDocTick] = useState(0);
   const [selectionAnchor, setSelectionAnchor] =
     useState<SelectionMenuAnchor | null>(null);
+  const [autocompletePopup, setAutocompletePopup] =
+    useState<AutocompletePopupState | null>(null);
   const [offlineAlert, setOfflineAlert] = useState<string | null>(null);
   const editorRef = useRef<ReturnType<typeof useEditor>>(null);
   const lastSelectionRangeRef = useRef<{ from: number; to: number } | null>(null);
+  const lastEmittedJsonRef = useRef<string | null>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const hasLoadedContent = note.contentJson.length > 0;
@@ -102,6 +110,20 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
   const readerMode = useWorkspaceStore((s) => s.readerMode);
   const readerFont = useWorkspaceStore((s) => s.readerFont);
   const readerSize = useWorkspaceStore((s) => s.readerSize);
+  const externalSyncTick = useWorkspaceStore(
+    (s) => s.externalSyncTick[note.id] ?? 0,
+  );
+
+  const contextWordsBucket = Math.floor((note.contentText?.length ?? 0) / 80);
+  const contextBigWords = useMemo(() => {
+    const titleWords = allNotes
+      .filter((n) => n.deletedAt === null)
+      .map((n) => `${n.title} ${n.tags.join(' ')}`)
+      .join(' ');
+    return extractBigWordsFromText(`${note.contentText ?? ''} ${titleWords}`, 7);
+  }, [note.id, contextWordsBucket, allNotes.length]);
+  const contextBigWordsRef = useRef<string[]>(contextBigWords);
+  contextBigWordsRef.current = contextBigWords;
 
   const noteById = useMemo(
     () => new Map(allNotes.map((n) => [n.id, n])),
@@ -183,6 +205,13 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
           settingsRef.current.proofreadingEnabled !== false &&
           settingsRef.current.autoCorrect !== false,
       }),
+      BigWordAutocompleteExtension.configure({
+        isEnabled: () =>
+          settingsRef.current.proofreadingEnabled !== false &&
+          settingsRef.current.bigWordAutocomplete !== false,
+        getContextWords: () => contextBigWordsRef.current,
+        onStateChange: (next) => setAutocompletePopup(next),
+      }),
       MathInline,
       MathBlock,
       CalloutBlock,
@@ -262,6 +291,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
         if (!hasLoadedContentRef.current) return;
         const json = JSON.stringify(ed.getJSON());
         const text = ed.getText({ blockSeparator: '\n' });
+        lastEmittedJsonRef.current = json;
         onChangeContent(json, text);
 
         if (onHeadingsChange) {
@@ -466,7 +496,10 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
     queueMicrotask(() => {
       if (cancelled || editor.isDestroyed) return;
       const currentJson = JSON.stringify(editor.getJSON());
-      if (currentJson !== note.contentJson) {
+      if (
+        lastEmittedJsonRef.current !== note.contentJson &&
+        currentJson !== note.contentJson
+      ) {
         try {
           const parsed = JSON.parse(note.contentJson) as Record<string, unknown>;
           const doc = editor.schema.nodeFromJSON(parsed);
@@ -476,6 +509,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
             plugins: editor.state.plugins,
           });
           editor.view.updateState(nextState);
+          lastEmittedJsonRef.current = note.contentJson;
           setDocTick((t) => t + 1);
         } catch {
           // Ignore invalid json
@@ -487,7 +521,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [editor, note.id, note.syncVersion, hasLoadedContent]);
+  }, [editor, note.id, hasLoadedContent, externalSyncTick]);
 
   const matchingNotes = useMemo(() => {
     if (!wikiPicker?.open) return [];
@@ -755,6 +789,62 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
           onCreateWikiLink={handleToggleWikiLink}
           onOfflineAlert={(msg) => setOfflineAlert(msg)}
         />
+
+        {autocompletePopup?.open && !readerMode && editor && (
+          <div
+            role="listbox"
+            aria-label="Big word autocomplete suggestions"
+            className="no-print fixed z-40 flex flex-wrap items-center gap-1 rounded-md border bg-popover/95 px-2 py-1 text-xs shadow-md backdrop-blur-sm max-w-[min(92vw,360px)]"
+            style={{
+              left: Math.max(
+                8,
+                Math.min(
+                  autocompletePopup.coords.left,
+                  typeof window !== 'undefined' ? window.innerWidth - 280 : 600,
+                ),
+              ),
+              top:
+                typeof window !== 'undefined' &&
+                autocompletePopup.coords.bottom + 48 > window.innerHeight
+                  ? Math.max(8, autocompletePopup.coords.top - 40)
+                  : autocompletePopup.coords.bottom + 6,
+            }}
+          >
+            {autocompletePopup.suggestions.map((word, idx) => {
+              const active = idx === autocompletePopup.selectedIndex;
+              return (
+                <button
+                  key={word}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    editor
+                      .chain()
+                      .focus()
+                      .insertContentAt(
+                        { from: autocompletePopup.from, to: autocompletePopup.to },
+                        `${word} `,
+                      )
+                      .run();
+                    setAutocompletePopup(null);
+                  }}
+                  className={`rounded px-1.5 py-0.5 font-medium transition-colors ${
+                    active
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-foreground hover:bg-accent'
+                  }`}
+                >
+                  {word}
+                </button>
+              );
+            })}
+            <span className="hidden sm:inline text-[10px] text-muted-foreground pl-1">
+              Tab
+            </span>
+          </div>
+        )}
 
         {!readerMode && (
           <div className="no-print flex items-center justify-between border-t bg-muted/20 px-4 py-1.5 text-xs text-muted-foreground">

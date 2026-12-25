@@ -36,18 +36,23 @@ interface SidebarProps {
   onOpenDailyNote: () => void;
   onOpenTemplates: () => void;
   onCreateSection: () => void;
-  onRenameSection: (section: Section) => void;
+  onRenameSection: (section: Section, newName?: string) => void;
   onCustomizeSection: (section: Section, icon: string, color?: string) => void;
   onReorderSection: (sectionId: string, dir: 'up' | 'down') => void;
   onDeleteSection: (section: Section) => void;
   onExportSection: (sectionId: string) => void;
   onCreateSubsection: (sectionId: string) => void;
-  onRenameSubsection: (sub: Subsection) => void;
+  onRenameSubsection: (sub: Subsection, newName?: string) => void;
   onMoveSubsection: (sub: Subsection, targetSectionId: string) => void;
   onReorderSubsection: (subId: string, dir: 'up' | 'down') => void;
   onDeleteSubsection: (sub: Subsection) => void;
   onExportSubsection: (subsectionId: string) => void;
   onCreateNote: (sectionId: string, subsectionId: string | null) => void;
+  onMoveNotesBulk: (
+    noteIds: string[],
+    targetSectionId: string,
+    targetSubsectionId: string | null,
+  ) => Promise<void>;
   onDeleteSavedSearch: (id: string) => void;
   onOpenRecycleBin: () => void;
   onOpenSettings: (tab?: string, dataView?: 'export' | 'import' | 'drive') => void;
@@ -82,6 +87,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onDeleteSubsection,
   onExportSubsection,
   onCreateNote,
+  onMoveNotesBulk,
   onDeleteSavedSearch,
   onOpenRecycleBin,
   onOpenSettings,
@@ -201,6 +207,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           onDeleteSubsection={onDeleteSubsection}
           onExportSubsection={onExportSubsection}
           onCreateNote={onCreateNote}
+          onMoveNotesBulk={onMoveNotesBulk}
         />
         <SavedSearchesList
           savedSearches={savedSearches}

@@ -84,6 +84,8 @@ export interface WorkspaceStoreState {
   quotaWarning: string | null;
   concurrentConflictNoteId: string | null;
   recoveredDraftBanner: string | null;
+  externalSyncTick: Record<string, number>;
+  lastEditedAt: number;
 
   // Modals
   searchOpen: boolean;
@@ -145,12 +147,18 @@ export interface WorkspaceStoreState {
   handleNavigateWikiLink: (noteId: string, fallbackTitle: string) => Promise<void>;
 
   persistNoteNow: (noteToSave: Note, recordRevision?: boolean) => Promise<void>;
+  flushPendingSave: () => Promise<void>;
   scheduleAutosave: (updatedNote: Note) => void;
   handleNoteTitleChange: (newTitle: string) => void;
   handleNoteContentChange: (contentJson: string, contentText: string) => void;
   handleDeleteActiveNote: () => Promise<void>;
   handleDuplicateActiveNote: () => Promise<void>;
   handleMoveActiveNote: (
+    targetSectionId: string,
+    targetSubsectionId: string | null,
+  ) => Promise<void>;
+  handleMoveNotesBulk: (
+    noteIds: string[],
     targetSectionId: string,
     targetSubsectionId: string | null,
   ) => Promise<void>;
@@ -166,13 +174,13 @@ export interface WorkspaceStoreState {
   handleLinkMentionInNote: (sourceNote: Note, targetNote: Note) => Promise<void>;
 
   handleCreateSection: () => Promise<void>;
-  handleRenameSection: (sec: Section) => Promise<void>;
+  handleRenameSection: (sec: Section, newName?: string) => Promise<void>;
   handleCustomizeSection: (sec: Section, icon: string, color?: string) => Promise<void>;
   handleReorderSection: (sectionId: string, dir: 'up' | 'down') => Promise<void>;
   handleDeleteSection: (sec: Section) => Promise<void>;
 
   handleCreateSubsection: (sectionId: string) => Promise<void>;
-  handleRenameSubsection: (sub: Subsection) => Promise<void>;
+  handleRenameSubsection: (sub: Subsection, newName?: string) => Promise<void>;
   handleMoveSubsection: (sub: Subsection, targetSectionId: string) => Promise<void>;
   handleReorderSubsection: (subId: string, dir: 'up' | 'down') => Promise<void>;
   handleDeleteSubsection: (sub: Subsection) => Promise<void>;
@@ -270,6 +278,8 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   quotaWarning: null,
   concurrentConflictNoteId: null,
   recoveredDraftBanner: null,
+  externalSyncTick: {},
+  lastEditedAt: 0,
 
   searchOpen: false,
   searchPreset: {},
@@ -282,7 +292,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
 
   deferredInstallPrompt: null,
   isPwaInstalled:
-    typeof window !== 'undefined'
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(display-mode: standalone)').matches
       : false,
 
@@ -336,6 +346,8 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
       readerMode: false,
       concurrentConflictNoteId: null,
       recoveredDraftBanner: null,
+      externalSyncTick: {},
+      lastEditedAt: 0,
       quotaWarning: null,
       searchOpen: false,
       settingsOpen: false,
@@ -512,6 +524,10 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
       };
       set((state) => ({
         notes: state.notes.map((n) => (n.id === recovered.id ? recovered : n)),
+        externalSyncTick: {
+          ...state.externalSyncTick,
+          [recovered.id]: (state.externalSyncTick[recovered.id] ?? 0) + 1,
+        },
       }));
       await get().persistNoteNow(recovered, true);
     } else {
@@ -583,8 +599,14 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
       await workspaceStore.clearDraftBuffer(saved.id);
       const { sections, subsections, activeNoteId } = get();
       set((state) => ({
-        notes: state.notes.map((n) => (n.id === saved.id ? saved : n)),
-        saveStatus: 'saved',
+        notes: state.notes.map((n) => {
+          if (n.id !== saved.id) return n;
+          if (n.updatedAt > saved.updatedAt) {
+            return { ...n, syncVersion: saved.syncVersion };
+          }
+          return saved;
+        }),
+        saveStatus: pendingNote ? 'saving' : 'saved',
       }));
       const secName = sections.find((s) => s.id === saved.sectionId)?.name ?? '';
       const subName = saved.subsectionId
@@ -601,6 +623,18 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
         set({ concurrentConflictNoteId: noteToSave.id });
       }
       set({ saveStatus: 'failed' });
+    }
+  },
+
+  flushPendingSave: async () => {
+    if (saveTimer) {
+      window.clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    const target = pendingNote;
+    pendingNote = null;
+    if (target) {
+      await get().persistNoteNow(target, true);
     }
   },
 
@@ -795,6 +829,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     };
     set((state) => ({
       notes: state.notes.map((n) => (n.id === updated.id ? updated : n)),
+      lastEditedAt: Date.now(),
     }));
     scheduleAutosave(updated);
   },
@@ -812,6 +847,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     };
     set((state) => ({
       notes: state.notes.map((n) => (n.id === updated.id ? updated : n)),
+      lastEditedAt: updated.updatedAt,
     }));
     scheduleAutosave(updated);
   },
@@ -853,6 +889,40 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     };
     await persistNoteNow(updated, false);
     set({ showMoveMenu: false });
+  },
+
+  handleMoveNotesBulk: async (noteIds, targetSectionId, targetSubsectionId) => {
+    const uniqueIds = Array.from(new Set(noteIds));
+    if (uniqueIds.length === 0) return;
+    const hydrated = await get().hydrateNotesByIds(uniqueIds);
+    const activeTargets = hydrated.filter((n) => n.deletedAt === null);
+    if (activeTargets.length === 0) return;
+
+    const now = Date.now();
+    const movedNotes: Note[] = activeTargets.map((n) => ({
+      ...n,
+      sectionId: targetSectionId,
+      subsectionId: targetSubsectionId,
+      updatedAt: now,
+      syncVersion: n.syncVersion + 1,
+    }));
+
+    await workspaceStore.saveNotesBulk(movedNotes);
+    const movedById = new Map(movedNotes.map((n) => [n.id, n]));
+    const { sections, subsections } = get();
+    const secName = sections.find((s) => s.id === targetSectionId)?.name ?? '';
+    const subName = targetSubsectionId
+      ? (subsections.find((s) => s.id === targetSubsectionId)?.name ?? null)
+      : null;
+
+    for (const moved of movedNotes) {
+      workspaceSearchIndex.upsertNote(moved, secName, subName);
+    }
+
+    set((state) => ({
+      notes: state.notes.map((n) => movedById.get(n.id) ?? n),
+    }));
+    broadcaster?.postWorkspaceMutated();
   },
 
   handleTogglePinActiveNote: async () => {
@@ -916,6 +986,10 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     if (latest) {
       set((state) => ({
         notes: state.notes.map((n) => (n.id === latest.id ? latest : n)),
+        externalSyncTick: {
+          ...state.externalSyncTick,
+          [latest.id]: (state.externalSyncTick[latest.id] ?? 0) + 1,
+        },
       }));
     }
     set({ concurrentConflictNoteId: null });
@@ -1009,6 +1083,12 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
         updatedAt: Date.now(),
       };
       await get().persistNoteNow(updated, true);
+      set((state) => ({
+        externalSyncTick: {
+          ...state.externalSyncTick,
+          [updated.id]: (state.externalSyncTick[updated.id] ?? 0) + 1,
+        },
+      }));
     } catch {
       // Ignore malformed JSON
     }
@@ -1032,8 +1112,11 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     set((state) => ({ sections: [...state.sections, sec] }));
   },
 
-  handleRenameSection: async (sec) => {
-    const name = window.prompt('Rename section:', sec.name);
+  handleRenameSection: async (sec, providedName) => {
+    const name =
+      providedName !== undefined
+        ? providedName
+        : window.prompt('Rename section:', sec.name);
     if (!name?.trim() || name.trim() === sec.name) return;
     const updated = { ...sec, name: name.trim(), updatedAt: Date.now() };
     await workspaceStore.saveSection(updated);
@@ -1121,8 +1204,11 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     set((state) => ({ subsections: [...state.subsections, sub] }));
   },
 
-  handleRenameSubsection: async (sub) => {
-    const name = window.prompt('Rename subsection:', sub.name);
+  handleRenameSubsection: async (sub, providedName) => {
+    const name =
+      providedName !== undefined
+        ? providedName
+        : window.prompt('Rename subsection:', sub.name);
     if (!name?.trim() || name.trim() === sub.name) return;
     const updated = { ...sub, name: name.trim(), updatedAt: Date.now() };
     await workspaceStore.saveSubsection(updated);
@@ -1221,6 +1307,12 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
       linkedNoteIds: extractLinkedNoteIdsFromTiptapJson(rev.contentJson),
     };
     await persistNoteNow(restored, false);
+    set((state) => ({
+      externalSyncTick: {
+        ...state.externalSyncTick,
+        [restored.id]: (state.externalSyncTick[restored.id] ?? 0) + 1,
+      },
+    }));
   },
 
   saveSearch: async (params) => {

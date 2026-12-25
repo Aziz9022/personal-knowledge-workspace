@@ -291,6 +291,19 @@ export const EditorSettingsTab: React.FC<{
         </SettingRow>
 
         <SettingRow
+          label="Big-word autocomplete"
+          description="Suggests completions for long words (7+ letters) while typing; press Tab or tap a pill to complete."
+        >
+          <Switch
+            aria-label="Big-word autocomplete"
+            checked={settings.bigWordAutocomplete !== false}
+            onCheckedChange={(v) =>
+              void onUpdateSettings({ ...settings, bigWordAutocomplete: v })
+            }
+          />
+        </SettingRow>
+
+        <SettingRow
           label="Grammar &amp; punctuation checker"
           description="Shows the Grammar check tool inside Tools &amp; selection menu (local rules + optional online LanguageTool)."
         >

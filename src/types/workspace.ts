@@ -128,6 +128,7 @@ export interface WorkspaceSettings {
   proofreadingEnabled?: boolean;
   autoCorrect?: boolean;
   grammarCheck?: boolean;
+  bigWordAutocomplete?: boolean;
   autoSaveMs: number;
   distractionFree: boolean;
   outlineDefaultOpen: boolean;

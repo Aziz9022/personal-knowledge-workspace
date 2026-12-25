@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import type { BeforeInstallPromptEvent, SettingsTab } from '@/types/workspace';
@@ -40,6 +40,7 @@ export function App() {
   const rightPanelOpen = useWorkspaceStore((s) => s.rightPanelOpen);
   const headings = useWorkspaceStore((s) => s.headings);
   const saveStatus = useWorkspaceStore((s) => s.saveStatus);
+  const lastEditedAt = useWorkspaceStore((s) => s.lastEditedAt);
   const tagInput = useWorkspaceStore((s) => s.tagInput);
   const showMoveMenu = useWorkspaceStore((s) => s.showMoveMenu);
   const readerMode = useWorkspaceStore((s) => s.readerMode);
@@ -66,6 +67,27 @@ export function App() {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW({ onRegisteredSW() {} });
+
+  const [swDismissed, setSwDismissed] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('pkw_sw_update_dismissed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [swIdleReady, setSwIdleReady] = useState(true);
+
+  useEffect(() => {
+    if (!needRefresh || swDismissed) return;
+    const elapsed = lastEditedAt > 0 ? Date.now() - lastEditedAt : Infinity;
+    if (saveStatus === 'saving' || elapsed < 15000) {
+      setSwIdleReady(false);
+      const waitMs = Math.max(1500, 15000 - Math.max(0, elapsed));
+      const id = window.setTimeout(() => setSwIdleReady(true), waitMs);
+      return () => window.clearTimeout(id);
+    }
+    setSwIdleReady(true);
+  }, [needRefresh, swDismissed, saveStatus, lastEditedAt]);
 
   useEffect(() => {
     const handleBeforeInstall = (e: Event) => {
@@ -127,7 +149,16 @@ export function App() {
         timeoutMs,
       );
     };
-    const events = ['mousemove', 'keydown', 'pointerdown', 'scroll'];
+    const events = [
+      'mousemove',
+      'pointermove',
+      'keydown',
+      'input',
+      'compositionend',
+      'pointerdown',
+      'touchstart',
+      'scroll',
+    ];
     for (const ev of events) window.addEventListener(ev, resetTimer, { passive: true });
     return () => {
       window.clearTimeout(timer);
@@ -245,27 +276,39 @@ export function App() {
     );
   }
 
-  const updateToast = needRefresh ? (
-    <div className="no-print fixed bottom-4 right-4 z-50 flex items-center gap-3 rounded-lg border bg-card px-4 py-3 text-xs shadow-lg">
-      <span>New version available — Reload to update safely.</span>
-      <Button
-        type="button"
-        size="sm"
-        className="h-7 text-xs"
-        onClick={() => void updateServiceWorker(true)}
-      >
-        Reload
-      </Button>
-      <button
-        type="button"
-        onClick={() => setNeedRefresh(false)}
-        className="text-muted-foreground hover:text-foreground"
-        aria-label="Dismiss update"
-      >
-        <X className="h-3.5 w-3.5" />
-      </button>
-    </div>
-  ) : null;
+  const updateToast =
+    needRefresh && !swDismissed && swIdleReady ? (
+      <div className="no-print fixed bottom-4 right-4 z-50 flex items-center gap-3 rounded-lg border bg-card px-4 py-3 text-xs shadow-lg">
+        <span>New version available — Reload to update safely.</span>
+        <Button
+          type="button"
+          size="sm"
+          className="h-7 text-xs"
+          onClick={async () => {
+            await store.flushPendingSave();
+            await updateServiceWorker(true);
+          }}
+        >
+          Reload
+        </Button>
+        <button
+          type="button"
+          onClick={() => {
+            setSwDismissed(true);
+            try {
+              sessionStorage.setItem('pkw_sw_update_dismissed', '1');
+            } catch {
+              // Ignore storage errors
+            }
+            setNeedRefresh(false);
+          }}
+          className="text-muted-foreground hover:text-foreground"
+          aria-label="Dismiss update"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    ) : null;
 
   if (!isUnlocked) {
     return (
@@ -308,7 +351,8 @@ export function App() {
     onOpenDailyNote: () => void store.handleOpenDailyNote(),
     onOpenTemplates: () => store.setTemplatesOpen(true),
     onCreateSection: () => void store.handleCreateSection(),
-    onRenameSection: (s: typeof sections[number]) => void store.handleRenameSection(s),
+    onRenameSection: (s: typeof sections[number], newName?: string) =>
+      void store.handleRenameSection(s, newName),
     onCustomizeSection: (s: typeof sections[number], ic: string, col?: string) =>
       void store.handleCustomizeSection(s, ic, col),
     onReorderSection: (id: string, dir: 'up' | 'down') =>
@@ -321,8 +365,8 @@ export function App() {
       store.openSettingsModal('data', 'export', ids);
     },
     onCreateSubsection: (secId: string) => void store.handleCreateSubsection(secId),
-    onRenameSubsection: (sub: typeof subsections[number]) =>
-      void store.handleRenameSubsection(sub),
+    onRenameSubsection: (sub: typeof subsections[number], newName?: string) =>
+      void store.handleRenameSubsection(sub, newName),
     onMoveSubsection: (sub: typeof subsections[number], targetSecId: string) =>
       void store.handleMoveSubsection(sub, targetSecId),
     onReorderSubsection: (id: string, dir: 'up' | 'down') =>
@@ -340,6 +384,11 @@ export function App() {
     },
     onCreateNote: (secId: string, subId: string | null) =>
       void store.createNote(secId, subId),
+    onMoveNotesBulk: (
+      noteIds: string[],
+      targetSectionId: string,
+      targetSubsectionId: string | null,
+    ) => store.handleMoveNotesBulk(noteIds, targetSectionId, targetSubsectionId),
     onDeleteSavedSearch: (id: string) => void store.deleteSavedSearch(id),
     onOpenRecycleBin: () => store.setRecycleBinOpen(true),
     onOpenSettings: (tab?: string, dataView?: 'export' | 'import' | 'drive') =>
@@ -437,6 +486,23 @@ export function App() {
               notes={notes}
               onSelectNote={store.selectNote}
               onCloseTab={store.closeTab}
+              currentLocationLabel={
+                activeSubsection
+                  ? `${activeSection?.name ?? 'Section'} / ${activeSubsection.name}`
+                  : activeSection?.name
+              }
+              onCreateNoteInCurrentLocation={() => {
+                if (activeNote) {
+                  void store.createNote(
+                    activeNote.sectionId,
+                    activeNote.subsectionId,
+                  );
+                } else {
+                  void store
+                    .ensureFallbackSection()
+                    .then((sec) => store.createNote(sec.id, null));
+                }
+              }}
             />
           </>
         )}

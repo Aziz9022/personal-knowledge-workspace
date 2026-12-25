@@ -1,17 +1,22 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Check,
+  CheckSquare,
   ChevronDown,
   ChevronRight,
   Download,
   FileText,
+  FolderInput,
   FolderPlus,
   MoreHorizontal,
   Palette,
+  Pencil,
   Plus,
   Star,
   Trash2,
+  X,
 } from 'lucide-react';
 import type { Note, Section, Subsection } from '@/types/workspace';
 import { SECTION_ICON_CHOICES, SectionIcon } from '@/components/SectionIcon';
@@ -30,18 +35,23 @@ interface SidebarSectionTreeProps {
   itemPad: string;
   onSelectNote: (noteId: string) => void;
   onCreateSection: () => void;
-  onRenameSection: (section: Section) => void;
+  onRenameSection: (section: Section, newName?: string) => void;
   onCustomizeSection: (section: Section, icon: string, color?: string) => void;
   onReorderSection: (sectionId: string, dir: 'up' | 'down') => void;
   onDeleteSection: (section: Section) => void;
   onExportSection: (sectionId: string) => void;
   onCreateSubsection: (sectionId: string) => void;
-  onRenameSubsection: (sub: Subsection) => void;
+  onRenameSubsection: (sub: Subsection, newName?: string) => void;
   onMoveSubsection: (sub: Subsection, targetSectionId: string) => void;
   onReorderSubsection: (subId: string, dir: 'up' | 'down') => void;
   onDeleteSubsection: (sub: Subsection) => void;
   onExportSubsection: (subsectionId: string) => void;
   onCreateNote: (sectionId: string, subsectionId: string | null) => void;
+  onMoveNotesBulk: (
+    noteIds: string[],
+    targetSectionId: string,
+    targetSubsectionId: string | null,
+  ) => Promise<void>;
 }
 
 export const SidebarSectionTree: React.FC<SidebarSectionTreeProps> = ({
@@ -64,6 +74,7 @@ export const SidebarSectionTree: React.FC<SidebarSectionTreeProps> = ({
   onDeleteSubsection,
   onExportSubsection,
   onCreateNote,
+  onMoveNotesBulk,
 }) => {
   const [expandedSections, setExpandedSections] = useState<Set<string>>(
     () => new Set(activeSections.map((s) => s.id)),
@@ -74,6 +85,83 @@ export const SidebarSectionTree: React.FC<SidebarSectionTreeProps> = ({
   const [menuSectionId, setMenuSectionId] = useState<string | null>(null);
   const [menuSubId, setMenuSubId] = useState<string | null>(null);
   const [customizingSection, setCustomizingSection] = useState<Section | null>(null);
+
+  const [editingTarget, setEditingTarget] = useState<{
+    kind: 'section' | 'subsection';
+    id: string;
+  } | null>(null);
+  const [editingName, setEditingName] = useState('');
+
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedNoteIds, setSelectedNoteIds] = useState<Set<string>>(new Set());
+  const [bulkTargetSectionId, setBulkTargetSectionId] = useState<string>(
+    activeSections[0]?.id ?? '',
+  );
+  const [bulkTargetSubsectionId, setBulkTargetSubsectionId] = useState<string>('');
+  const [movingBulk, setMovingBulk] = useState(false);
+
+  useEffect(() => {
+    if (
+      activeSections.length > 0 &&
+      !activeSections.some((s) => s.id === bulkTargetSectionId)
+    ) {
+      setBulkTargetSectionId(activeSections[0].id);
+      setBulkTargetSubsectionId('');
+    }
+  }, [activeSections, bulkTargetSectionId]);
+
+  const startInlineRename = (
+    kind: 'section' | 'subsection',
+    id: string,
+    currentName: string,
+  ) => {
+    setMenuSectionId(null);
+    setMenuSubId(null);
+    setEditingTarget({ kind, id });
+    setEditingName(currentName);
+  };
+
+  const toggleNoteSelected = (noteId: string) => {
+    setSelectedNoteIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(noteId)) next.delete(noteId);
+      else next.add(noteId);
+      return next;
+    });
+  };
+
+  const toggleGroupNotes = (groupNoteIds: string[]) => {
+    if (groupNoteIds.length === 0) return;
+    setSelectedNoteIds((prev) => {
+      const next = new Set(prev);
+      const allSelected = groupNoteIds.every((id) => next.has(id));
+      for (const id of groupNoteIds) {
+        if (allSelected) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const handleBulkMoveSubmit = async () => {
+    if (selectedNoteIds.size === 0 || !bulkTargetSectionId || movingBulk) return;
+    setMovingBulk(true);
+    try {
+      await onMoveNotesBulk(
+        Array.from(selectedNoteIds),
+        bulkTargetSectionId,
+        bulkTargetSubsectionId || null,
+      );
+      setSelectedNoteIds(new Set());
+      setSelectionMode(false);
+    } finally {
+      setMovingBulk(false);
+    }
+  };
+
+  const targetSubsectionsForBulk = activeSubsections.filter(
+    (s) => s.sectionId === bulkTargetSectionId,
+  );
 
   const toggleSec = (id: string) => {
     setExpandedSections((prev) => {
@@ -99,15 +187,91 @@ export const SidebarSectionTree: React.FC<SidebarSectionTreeProps> = ({
         <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           Sections
         </span>
-        <button
-          type="button"
-          onClick={onCreateSection}
-          className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-          title="New Section"
-        >
-          <Plus className="h-3.5 w-3.5" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectionMode((v) => !v);
+              setSelectedNoteIds(new Set());
+            }}
+            className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] ${
+              selectionMode
+                ? 'bg-primary text-primary-foreground'
+                : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+            }`}
+            title="Select multiple notes to move"
+          >
+            <CheckSquare className="h-3 w-3" />
+            <span>{selectionMode ? 'Done' : 'Select'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onCreateSection}
+            className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+            title="New Section"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        </div>
       </div>
+
+      {selectionMode && (
+        <div className="mb-2 rounded-md border bg-muted/40 p-2 text-xs space-y-2">
+          <div className="flex items-center justify-between gap-1">
+            <span className="font-medium">
+              {selectedNoteIds.size} note{selectedNoteIds.size === 1 ? '' : 's'} selected
+            </span>
+            {selectedNoteIds.size > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelectedNoteIds(new Set())}
+                className="text-[11px] text-muted-foreground hover:underline"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          <div className="space-y-1.5">
+            <select
+              aria-label="Target section for bulk move"
+              value={bulkTargetSectionId}
+              onChange={(e) => {
+                setBulkTargetSectionId(e.target.value);
+                setBulkTargetSubsectionId('');
+              }}
+              className="h-7 w-full rounded border bg-background px-1.5 text-xs"
+            >
+              {activeSections.map((s) => (
+                <option key={s.id} value={s.id}>
+                  Section: {s.name}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Target subsection for bulk move"
+              value={bulkTargetSubsectionId}
+              onChange={(e) => setBulkTargetSubsectionId(e.target.value)}
+              className="h-7 w-full rounded border bg-background px-1.5 text-xs"
+            >
+              <option value="">(Direct in section — no subsection)</option>
+              {targetSubsectionsForBulk.map((sub) => (
+                <option key={sub.id} value={sub.id}>
+                  Subsection: {sub.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={selectedNoteIds.size === 0 || !bulkTargetSectionId || movingBulk}
+              onClick={() => void handleBulkMoveSubmit()}
+              className="flex w-full items-center justify-center gap-1.5 rounded bg-primary px-2 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+            >
+              <FolderInput className="h-3.5 w-3.5" />
+              {movingBulk ? 'Moving…' : `Move Selected (${selectedNoteIds.size})`}
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="space-y-1">
         {activeSections.map((sec, secIdx) => {
@@ -138,33 +302,106 @@ export const SidebarSectionTree: React.FC<SidebarSectionTreeProps> = ({
                   className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
                   style={sec.color ? { color: sec.color } : undefined}
                 />
-                <button
-                  type="button"
-                  onClick={() => toggleSec(sec.id)}
-                  className="flex-1 truncate text-left text-xs font-semibold text-foreground"
-                >
-                  {sec.name}
-                </button>
-                <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
-                  <button
-                    type="button"
-                    onClick={() => onCreateNote(sec.id, null)}
-                    title="New note in section"
-                    className="rounded p-1.5 sm:p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                {editingTarget?.kind === 'section' && editingTarget.id === sec.id ? (
+                  <form
+                    className="flex flex-1 items-center gap-1 min-w-0"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (editingName.trim()) {
+                        onRenameSection(sec, editingName.trim());
+                      }
+                      setEditingTarget(null);
+                    }}
                   >
-                    <Plus className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setMenuSectionId(menuSectionId === sec.id ? null : sec.id)
-                    }
-                    title="Section actions"
-                    className="rounded p-1.5 sm:p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-                  >
-                    <MoreHorizontal className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
-                  </button>
-                </div>
+                    <input
+                      autoFocus
+                      aria-label={`Rename section ${sec.name}`}
+                      value={editingName}
+                      onChange={(e) => setEditingName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          e.stopPropagation();
+                          setEditingTarget(null);
+                        }
+                      }}
+                      className="h-6 min-w-0 flex-1 rounded border bg-background px-1.5 text-xs font-semibold"
+                    />
+                    <button
+                      type="submit"
+                      title="Save section name"
+                      className="rounded p-0.5 text-emerald-600 hover:bg-accent"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      title="Cancel rename"
+                      onClick={() => setEditingTarget(null)}
+                      className="rounded p-0.5 text-muted-foreground hover:bg-accent"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </form>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => toggleSec(sec.id)}
+                      onDoubleClick={() =>
+                        startInlineRename('section', sec.id, sec.name)
+                      }
+                      className="flex-1 truncate text-left text-xs font-semibold text-foreground"
+                    >
+                      {sec.name}
+                    </button>
+                    <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+                      {selectionMode && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const secAllIds = activeNotes
+                              .filter((n) => n.sectionId === sec.id)
+                              .map((n) => n.id);
+                            toggleGroupNotes(secAllIds);
+                          }}
+                          title="Select/deselect all notes in section"
+                          className="rounded px-1 py-0.5 text-[10px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+                        >
+                          All
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          startInlineRename('section', sec.id, sec.name)
+                        }
+                        title="Rename section"
+                        aria-label={`Rename section ${sec.name}`}
+                        className="rounded p-1.5 sm:p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onCreateNote(sec.id, null)}
+                        title="New note in section"
+                        className="rounded p-1.5 sm:p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                      >
+                        <Plus className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMenuSectionId(menuSectionId === sec.id ? null : sec.id)
+                        }
+                        title="Section actions"
+                        className="rounded p-1.5 sm:p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                      >
+                        <MoreHorizontal className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
 
               {menuSectionId === sec.id && (
@@ -179,11 +416,10 @@ export const SidebarSectionTree: React.FC<SidebarSectionTreeProps> = ({
                   </MenuBtn>
                   <MenuBtn
                     onClick={() => {
-                      setMenuSectionId(null);
-                      onRenameSection(sec);
+                      startInlineRename('section', sec.id, sec.name);
                     }}
                   >
-                    Rename Section
+                    <Pencil className="h-3.5 w-3.5" /> Rename Section
                   </MenuBtn>
                   <MenuBtn
                     onClick={() => {
@@ -319,50 +555,120 @@ export const SidebarSectionTree: React.FC<SidebarSectionTreeProps> = ({
                               <ChevronRight className="h-3 w-3" />
                             )}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => toggleSub(sub.id)}
-                            className="flex flex-1 items-center gap-1.5 truncate text-left text-xs font-medium text-foreground/90"
-                          >
-                            {sub.icon && (
-                              <SectionIcon
-                                icon={sub.icon}
-                                className="h-3 w-3 shrink-0 text-muted-foreground"
+                          {editingTarget?.kind === 'subsection' &&
+                          editingTarget.id === sub.id ? (
+                            <form
+                              className="flex flex-1 items-center gap-1 min-w-0"
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                if (editingName.trim()) {
+                                  onRenameSubsection(sub, editingName.trim());
+                                }
+                                setEditingTarget(null);
+                              }}
+                            >
+                              <input
+                                autoFocus
+                                aria-label={`Rename subsection ${sub.name}`}
+                                value={editingName}
+                                onChange={(e) => setEditingName(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Escape') {
+                                    e.stopPropagation();
+                                    setEditingTarget(null);
+                                  }
+                                }}
+                                className="h-6 min-w-0 flex-1 rounded border bg-background px-1.5 text-xs font-medium"
                               />
-                            )}
-                            <span className="truncate">{sub.name}</span>
-                          </button>
-                          <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
-                            <button
-                              type="button"
-                              onClick={() => onCreateNote(sec.id, sub.id)}
-                              title="New note in subsection"
-                              className="rounded p-1.5 sm:p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-                            >
-                              <Plus className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setMenuSubId(menuSubId === sub.id ? null : sub.id)
-                              }
-                              title="Subsection actions"
-                              className="rounded p-1.5 sm:p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-                            >
-                              <MoreHorizontal className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
-                            </button>
-                          </div>
+                              <button
+                                type="submit"
+                                title="Save subsection name"
+                                className="rounded p-0.5 text-emerald-600 hover:bg-accent"
+                              >
+                                <Check className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                title="Cancel rename"
+                                onClick={() => setEditingTarget(null)}
+                                className="rounded p-0.5 text-muted-foreground hover:bg-accent"
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </form>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => toggleSub(sub.id)}
+                                onDoubleClick={() =>
+                                  startInlineRename('subsection', sub.id, sub.name)
+                                }
+                                className="flex flex-1 items-center gap-1.5 truncate text-left text-xs font-medium text-foreground/90"
+                              >
+                                {sub.icon && (
+                                  <SectionIcon
+                                    icon={sub.icon}
+                                    className="h-3 w-3 shrink-0 text-muted-foreground"
+                                  />
+                                )}
+                                <span className="truncate">{sub.name}</span>
+                              </button>
+                              <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+                                {selectionMode && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      toggleGroupNotes(subNotes.map((n) => n.id))
+                                    }
+                                    title="Select/deselect all notes in subsection"
+                                    className="rounded px-1 py-0.5 text-[10px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+                                  >
+                                    All
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    startInlineRename('subsection', sub.id, sub.name)
+                                  }
+                                  title="Rename subsection"
+                                  aria-label={`Rename subsection ${sub.name}`}
+                                  className="rounded p-1.5 sm:p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onCreateNote(sec.id, sub.id)}
+                                  title="New note in subsection"
+                                  className="rounded p-1.5 sm:p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                                >
+                                  <Plus className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setMenuSubId(menuSubId === sub.id ? null : sub.id)
+                                  }
+                                  title="Subsection actions"
+                                  className="rounded p-1.5 sm:p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                                >
+                                  <MoreHorizontal className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
+                                </button>
+                              </div>
+                            </>
+                          )}
                         </div>
 
                         {menuSubId === sub.id && (
                           <div className="z-20 mx-2 my-1 rounded-md border bg-popover p-1 text-xs shadow-md space-y-0.5">
                             <MenuBtn
                               onClick={() => {
-                                setMenuSubId(null);
-                                onRenameSubsection(sub);
+                                startInlineRename('subsection', sub.id, sub.name);
                               }}
                             >
-                              Rename Subsection
+                              <Pencil className="h-3 w-3" /> Rename Subsection
                             </MenuBtn>
                             {activeSections.length > 1 && (
                               <div className="px-2 py-1">
@@ -434,8 +740,11 @@ export const SidebarSectionTree: React.FC<SidebarSectionTreeProps> = ({
                                 key={n.id}
                                 note={n}
                                 active={activeNoteId === n.id}
+                                selectionMode={selectionMode}
+                                selected={selectedNoteIds.has(n.id)}
                                 itemPad={itemPad}
                                 onSelect={onSelectNote}
+                                onToggleSelect={toggleNoteSelected}
                               />
                             ))}
                           </div>
@@ -449,8 +758,11 @@ export const SidebarSectionTree: React.FC<SidebarSectionTreeProps> = ({
                       key={n.id}
                       note={n}
                       active={activeNoteId === n.id}
+                      selectionMode={selectionMode}
+                      selected={selectedNoteIds.has(n.id)}
                       itemPad={itemPad}
                       onSelect={onSelectNote}
+                      onToggleSelect={toggleNoteSelected}
                     />
                   ))}
                 </div>
@@ -466,25 +778,44 @@ export const SidebarSectionTree: React.FC<SidebarSectionTreeProps> = ({
 function NoteNavRow({
   note,
   active,
+  selectionMode,
+  selected,
   itemPad,
   onSelect,
+  onToggleSelect,
 }: {
   note: Note;
   active: boolean;
+  selectionMode: boolean;
+  selected: boolean;
   itemPad: string;
   onSelect: (noteId: string) => void;
+  onToggleSelect: (noteId: string) => void;
 }) {
   return (
     <button
       type="button"
-      onClick={() => onSelect(note.id)}
+      onClick={() => (selectionMode ? onToggleSelect(note.id) : onSelect(note.id))}
       className={`flex w-full items-center gap-1.5 rounded-md px-2 ${itemPad} text-left text-xs ${
-        active
-          ? 'bg-accent text-accent-foreground font-medium'
-          : 'text-foreground/80 hover:bg-accent/50'
+        selectionMode && selected
+          ? 'bg-primary/15 text-foreground font-medium'
+          : active
+            ? 'bg-accent text-accent-foreground font-medium'
+            : 'text-foreground/80 hover:bg-accent/50'
       }`}
     >
-      <FileText className="h-3 w-3 shrink-0 text-muted-foreground" />
+      {selectionMode ? (
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={() => {}}
+          tabIndex={-1}
+          aria-label={`Select ${note.title}`}
+          className="h-3.5 w-3.5 shrink-0 accent-primary pointer-events-none"
+        />
+      ) : (
+        <FileText className="h-3 w-3 shrink-0 text-muted-foreground" />
+      )}
       <span className="truncate flex-1">{note.title}</span>
       {note.isFavorite && (
         <Star className="h-2.5 w-2.5 shrink-0 fill-amber-400 text-amber-400" />
